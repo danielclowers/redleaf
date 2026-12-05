@@ -77,12 +77,34 @@ test('play the opening, save through refresh, and fence a second browser session
   await page.screenshot({ path: testInfo.outputPath('settlement-mobile.png'), fullPage: true });
   const stored = await page.evaluate(() => Object.keys(localStorage));
   expect(stored.every(key => ['redleaf:theme', 'redleaf:quantity'].includes(key))).toBe(true);
+  const tabId = await page.evaluate(() => sessionStorage.getItem('redleaf:tab-session'));
   await page.reload();
-  await page.getByRole('button', { name: 'Enter local settlement' }).click();
-  await expect(page.getByRole('button', { name: 'Play here instead' })).toBeVisible();
-  await page.getByRole('button', { name: 'Play here instead' }).click();
   await expect(page.locator('[data-key="buy-granary"]')).toBeVisible();
+  await expect(page.locator('#connection')).toHaveText('Saved to the server');
+  await expect(page.getByRole('button', { name: 'Play here instead' })).not.toBeVisible();
   await expect(page.locator('[data-rate="food"]')).not.toHaveText('+0/s');
+  expect(await page.evaluate(() => sessionStorage.getItem('redleaf:tab-session'))).toBe(tabId);
+
+  // Browsers blocking cross-site cookies can recover through the top-level popup.
+  await page.route('**/auth/resume', route => route.fulfill({ json: { token: null } }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Resume settlement' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Resume settlement' }).click();
+  await expect(page.locator('[data-key="buy-granary"]')).toBeVisible();
+  await expect(page.locator('#connection')).toHaveText('Saved to the server');
+  await expect(page.getByRole('button', { name: 'Play here instead' })).not.toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('redleaf:tab-session'))).toBe(tabId);
+  await page.unroute('**/auth/resume');
+
+  // window.open inherits sessionStorage; it must still be a separate gameplay tab.
+  const duplicatePromise = context.waitForEvent('page');
+  await page.evaluate(() => { window.open(location.href, '_blank'); });
+  const duplicate = await duplicatePromise;
+  await expect(duplicate.getByRole('button', { name: 'Play here instead' })).toBeVisible();
+  expect(await duplicate.evaluate(() => sessionStorage.getItem('redleaf:tab-session'))).not.toBe(tabId);
+  await expect(duplicate.locator('#notice')).toBeHidden();
+  await duplicate.close();
+  await expect(page.locator('[data-key="gather-food"]')).toBeEnabled();
   const other = await context.newPage();
   await enter(other);
   await expect(other.getByRole('button', { name: 'Play here instead' })).toBeVisible();

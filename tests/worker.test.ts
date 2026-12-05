@@ -64,6 +64,33 @@ describe('real Worker and D1', () => {
     expect(res.status).toBe(404);
   });
 
+  it('resumes a valid HttpOnly session only for the configured frontend', async () => {
+    const resume = (cookie: string, origin?: string) => mf.dispatchFetch('http://localhost/auth/resume', {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}) }, body: '{}',
+    });
+    const response = await resume(`redleaf_session=${token}`, ORIGIN);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ token });
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+    expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect((await resume(`redleaf_session=${token}`)).status).toBe(403);
+    const untrusted = await resume(`redleaf_session=${token}`, 'https://untrusted.example');
+    expect(untrusted.status).toBe(403);
+    expect(untrusted.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(await (await resume('', ORIGIN)).json()).toEqual({ token: null });
+    const revoked = await login();
+    await request('/api/logout', {}, revoked);
+    expect(await (await resume(`redleaf_session=${revoked}`, ORIGIN)).json()).toEqual({ token: null });
+  });
+
+  it('permits credentialed resume preflights only for the configured origin', async () => {
+    const response = await mf.dispatchFetch('http://localhost/auth/resume', { method: 'OPTIONS', headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } });
+    expect(response.status).toBe(204);
+    expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+  });
+
   it('owns saves by authenticated player and ignores client balance properties', async () => {
     const s = await acquire();
     const res = await request('/api/sync', { ...input(s), resources: { wood: 9999999 }, playerId: 'someone-else' });
@@ -126,6 +153,27 @@ describe('real Worker and D1', () => {
     const s = await acquire();
     const duplicate = await (await request('/api/acquire', { sessionId: s.sessionId, revision: s.revision - 1, takeover: false })).json() as Snapshot;
     expect(duplicate.revision).toBe(s.revision); expect(duplicate.activeUntil).toBe(s.activeUntil);
+  });
+
+  it('refreshes the same tab with current production without renewing or double-counting its lease', async () => {
+    const s = await acquire();
+    const seeded = structuredClone(s.state);
+    seeded.buildings.farm = 1; seeded.workers.farmer = 1; seeded.resources.food = 0;
+    const now = Date.now();
+    const lastAt = now - 30000, activeUntil = now - 10000;
+    await db.prepare('UPDATE saves SET state = ?, last_at = ?, active_until = ? WHERE player_id = ?').bind(JSON.stringify(seeded), lastAt, activeUntil, s.player.id).run();
+    const resumed = await (await request('/api/acquire', { sessionId: s.sessionId, revision: s.revision, takeover: false })).json() as Snapshot;
+    expect(resumed.activeUntil).toBe(activeUntil);
+    expect(resumed.revision).toBe(s.revision);
+    expect(resumed.sequence).toBe(s.sequence);
+    expect(resumed.state.resources.food).toBeCloseTo(0.65 * 1.35 * 20, 5);
+    const row = await db.prepare('SELECT state, last_at FROM saves WHERE player_id = ?').bind(s.player.id).first<{ state: string; last_at: number }>();
+    expect(JSON.parse(row!.state)).toEqual(seeded);
+    expect(row!.last_at).toBe(lastAt);
+    const synced = await (await request('/api/sync', input(resumed))).json() as SyncResponse;
+    expect(synced.snapshot.state.resources.food).toBeCloseTo(resumed.state.resources.food, 5);
+    expect(synced.snapshot.state.activeSeconds).toBeCloseTo(resumed.state.activeSeconds, 5);
+    await db.prepare('UPDATE saves SET state = ? WHERE player_id = ?').bind(JSON.stringify(s.state), s.player.id).run();
   });
 
   it('rate-limits gathering across batches and session takeovers', async () => {
@@ -241,5 +289,14 @@ describe('GitHub identity and invitations', () => {
     expect(other.player.admin).toBe(false); expect(other.state.activeSeconds).toBe(0);
     expect((await db.prepare('SELECT claimed_by FROM invitations WHERE github_login = ?').bind('invited-settler').first<{ claimed_by: string }>())!.claimed_by).toBe(other.player.id);
     expect(await (await callback(flow)).text()).toContain('expired');
+  });
+
+  it('sets a secure HttpOnly production session cookie usable for optional cross-site resume', async () => {
+    oauthIdentity = { id: 119876664, login: 'administrator' };
+    const flow = await start();
+    const response = await mf.dispatchFetch(`https://redleaf.example/auth/callback?state=${flow.state}&code=fixture-code`, { headers: { Cookie: flow.cookie }, redirect: 'manual' });
+    const sessionCookie = response.headers.get('Set-Cookie')!;
+    expect(sessionCookie).toMatch(/redleaf_session=[a-f0-9]{64}; HttpOnly; SameSite=None; Path=\/auth; Max-Age=2592000; Secure/);
+    expect(await response.text()).toContain('"token":');
   });
 });

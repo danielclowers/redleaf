@@ -39,7 +39,7 @@ export async function acquire(env: Env, player: Player, body: Record<string, unk
   const now = Date.now();
   const row = await load(env, player);
   // Replaying acquisition cannot renew the interval or duplicate elapsed time.
-  if (row.session_id === input.sessionId) return snapshot(row, player, now);
+  if (row.session_id === input.sessionId) return snapshot(row, player, now, accrue(row, now));
   if (row.revision !== input.revision) revisionConflict(row, player, now);
   if (row.session_id && row.active_until > now && !input.takeover) throw new HttpError(409, 'This settlement is open in another tab or device. Take over to play here.', 'SESSION_ACTIVE', { snapshot: snapshot(row, player, now) });
   const state = accrue(row, now);

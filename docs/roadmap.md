@@ -7,7 +7,7 @@
 - Invitation-only GitHub sign-in, authoritative D1 saves, retries, revision guards, and session takeover.
 - Engine/integration/browser checks and GitHub Pages + Worker deployment.
 
-Local verification, GitHub Actions, Pages publication, OAuth configuration, and production browser/API smoke checks pass. The live authenticated save check remains in progress; follow `deployment.md` for evidence.
+Local verification, GitHub Actions, Pages publication, OAuth configuration, and production browser/API smoke checks pass. The owner has confirmed live sign-in and gameplay; same-tab refresh recovery passes automated regressions and awaits the owner's live confirmation; follow `deployment.md` for evidence.
 
 ## Later
 

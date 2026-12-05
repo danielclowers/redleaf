@@ -11,3 +11,4 @@
 - Added engine, production Worker/D1, OAuth, and Chromium gameplay checks, plus GitHub Pages deployment validation.
 - Documented local setup, balancing, architecture, account invitations, release operations, and deferred features.
 - Added bounded GitHub request timeouts and safe OAuth error identifiers to diagnose live configuration failures without exposing provider response details.
+- Fixed refresh recovery to preserve the same gameplay tab, optionally restore authentication automatically, and offer Resume settlement when cross-site cookies are blocked. Duplicated tabs still require takeover, and the takeover notice appears once.

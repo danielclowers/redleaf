@@ -1,10 +1,10 @@
 import { initialState } from '../game/engine';
 import type { Player } from '../game/protocol';
-import { hash, HttpError, isLocal, randomToken, type Env } from './types';
+import { bodyJson, hash, HttpError, isLocal, json, randomToken, type Env } from './types';
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const cookieValue = (request: Request, key: string) => request.headers.get('Cookie')?.split(';').map(x => x.trim()).find(x => x.startsWith(`${key}=`))?.slice(key.length + 1);
-const cookie = (request: Request, name: string, value: string, maxAge: number) => `${name}=${value}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=${maxAge}${isLocal(request) ? '' : '; Secure'}`;
+const cookie = (request: Request, name: string, value: string, maxAge: number) => `${name}=${value}; HttpOnly; SameSite=${name === 'redleaf_session' && !isLocal(request) ? 'None' : 'Lax'}; Path=/auth; Max-Age=${maxAge}${isLocal(request) ? '' : '; Secure'}`;
 
 interface Identity { id: number; login: string }
 
@@ -69,11 +69,23 @@ function popup(request: Request, env: Env, token?: string, error?: string): Resp
 
 export async function authRoute(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
+  if (url.pathname === '/auth/resume' && request.method === 'POST') {
+    if (request.headers.get('Origin') !== new URL(env.FRONTEND_URL).origin) throw new HttpError(403, 'An allowed Origin is required.');
+    await bodyJson(request);
+    const token = cookieValue(request, 'redleaf_session');
+    if (token) {
+      try { await lookupSession(token, env); return json({ token }); }
+      catch (error) { if (!(error instanceof HttpError) || error.status !== 401) throw error; }
+    }
+    // Browsers blocking third-party cookies use the top-level popup instead.
+    return json({ token: null });
+  }
   if (url.pathname === '/auth/development' && request.method === 'POST') {
     if (env.DEV_AUTH !== 'true' || !isLocal(request) || !['localhost', '127.0.0.1'].includes(new URL(env.FRONTEND_URL).hostname)) throw new HttpError(404, 'Not found.');
+    if (request.headers.get('Origin') !== new URL(env.FRONTEND_URL).origin) throw new HttpError(403, 'An allowed Origin is required.');
     const player = await authorizeIdentity({ id: Number(env.ADMIN_GITHUB_ID), login: 'local-settler' }, env);
     const token = await createSession(player, env);
-    return new Response(JSON.stringify({ token }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    return new Response(JSON.stringify({ token }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie(request, 'redleaf_session', token, SESSION_MS / 1000) } });
   }
   if (url.pathname === '/auth/session' && request.method === 'GET') {
     const current = cookieValue(request, 'redleaf_session');

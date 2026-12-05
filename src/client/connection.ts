@@ -1,6 +1,7 @@
 import { RULES } from '../game/content';
 import { advance, applyAction, type Action, type GameState } from '../game/engine';
 import type { Snapshot, SyncRequest, SyncResponse } from '../game/protocol';
+import { TabSession } from './tab-session';
 
 export const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : 'https://redleaf-api.guild-api.workers.dev')).replace(/\/$/, '');
 export type ConnectionStatus = 'signed-out' | 'connecting' | 'confirmed' | 'saving' | 'reconnecting' | 'paused' | 'elsewhere';
@@ -14,7 +15,8 @@ export class Connection extends EventTarget {
   snapshot: Snapshot | null = null;
   status: ConnectionStatus = 'signed-out';
   message = '';
-  sessionId = crypto.randomUUID();
+  private tab = new TabSession();
+  returning = false;
   pending: Action[] = [];
   flight: Flight | null = null;
   private baseTime = performance.now();
@@ -28,6 +30,7 @@ export class Connection extends EventTarget {
 
   constructor() {
     super();
+    try { this.returning = sessionStorage.getItem('redleaf:returning') === 'true'; } catch { /* Optional UI hint. */ }
     setInterval(() => {
       if (this.ownsSession && !this.running && performance.now() >= this.nextAttempt && (this.flight || this.pending.length || this.remaining <= 0 || performance.now() - this.lastContact >= RULES.heartbeatMs)) void this.flush();
       this.emit();
@@ -40,8 +43,10 @@ export class Connection extends EventTarget {
       if (typeof event.data.token === 'string' && /^[a-f0-9]{64}$/.test(event.data.token)) void this.finishSignIn(event.data.token);
       else this.notice(typeof event.data.error === 'string' ? event.data.error : 'Sign-in failed.');
     });
+    if (this.returning) void this.resume();
   }
 
+  get sessionId(): string { return this.tab.id; }
   get ownsSession(): boolean { return Boolean(this.token && this.snapshot?.sessionId === this.sessionId); }
   get canPlay(): boolean { return this.ownsSession && !['elsewhere', 'paused', 'signed-out', 'connecting'].includes(this.status) && this.remaining > 0; }
   get remaining(): number { return this.snapshot ? Math.max(0, this.snapshot.activeUntil - this.snapshot.serverTime - (performance.now() - this.baseTime)) : 0; }
@@ -58,13 +63,13 @@ export class Connection extends EventTarget {
   private emit(): void { this.dispatchEvent(new Event('change')); }
   notice(message: string): void { this.message = message; this.emit(); }
 
-  private async request<T>(path: string, body?: unknown): Promise<T> {
+  private async request<T>(path: string, body?: unknown, credentials: RequestCredentials = 'omit'): Promise<T> {
     if (!API_URL) throw new Error('The game API has not been configured for this deployment.');
     const response = await fetch(`${API_URL}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(12000), credentials: 'omit', cache: 'no-store',
+      signal: AbortSignal.timeout(12000), credentials, cache: 'no-store',
     });
     const data = await response.json() as { error?: string; code?: string; snapshot?: Snapshot };
     if (!response.ok) throw new ApiError(data.error ?? 'The request could not be completed.', response.status, data.code ?? 'REQUEST_FAILED', data.snapshot);
@@ -72,6 +77,7 @@ export class Connection extends EventTarget {
   }
 
   signIn(): void {
+    if (this.status === 'connecting') return;
     if (!API_URL) { this.notice('The game API has not been configured for this deployment.'); return; }
     this.popup = window.open(`${API_URL}/auth/session`, 'redleaf-sign-in', 'popup,width=600,height=730');
     if (!this.popup) this.notice('Allow the sign-in popup to continue.');
@@ -80,9 +86,20 @@ export class Connection extends EventTarget {
 
   async developmentSignIn(): Promise<void> {
     try {
-      const result = await this.request<{ token: string }>('/auth/development', {});
+      const result = await this.request<{ token: string }>('/auth/development', {}, 'include');
       await this.finishSignIn(result.token);
     } catch (error) { this.notice(error instanceof Error ? error.message : 'Local sign-in failed. Start the development API.'); }
+  }
+
+  private async resume(): Promise<void> {
+    this.status = 'connecting';
+    this.emit();
+    try {
+      const result = await this.request<{ token: string | null }>('/auth/resume', {}, 'include');
+      if (result.token && /^[a-f0-9]{64}$/.test(result.token)) { await this.finishSignIn(result.token); return; }
+    } catch { /* A blocked/expired cookie falls back to a user-initiated popup. */ }
+    this.status = 'signed-out';
+    this.emit();
   }
 
   private accept(snapshot: Snapshot, startedAt = performance.now()): void {
@@ -98,6 +115,9 @@ export class Connection extends EventTarget {
     this.message = '';
     this.emit();
     try {
+      await this.tab.distinguish();
+      this.returning = true;
+      try { sessionStorage.setItem('redleaf:returning', 'true'); } catch { /* Optional UI hint. */ }
       this.accept(await this.request<Snapshot>('/api/state'));
       await this.acquire(false);
     } catch (error) { this.fail(error); }
@@ -106,16 +126,20 @@ export class Connection extends EventTarget {
   async acquire(takeover: boolean): Promise<void> {
     if (!this.snapshot || this.running) return;
     this.running = true;
+    let resumed = false;
     try {
       const started = performance.now();
+      const existing = this.snapshot.sessionId === this.sessionId;
       const snapshot = await this.request<Snapshot>('/api/acquire', { sessionId: this.sessionId, revision: this.snapshot.revision, takeover });
       this.pending = [];
       this.flight = null;
       this.accept(snapshot, started);
       this.status = 'confirmed';
       this.message = '';
+      resumed = existing;
     } catch (error) { this.fail(error); }
     finally { this.running = false; this.emit(); }
+    if (resumed && this.ownsSession) await this.flush();
   }
 
   enqueue(action: Action): void {
@@ -181,7 +205,7 @@ export class Connection extends EventTarget {
       this.pending = [];
       this.status = 'signed-out';
     } else { this.status = 'reconnecting'; this.nextAttempt = performance.now() + 3000; }
-    this.message = error instanceof ApiError ? error.message : 'Connection interrupted. Retrying safely; progression pauses when the connection grace expires.';
+    this.message = this.status === 'elsewhere' ? '' : error instanceof ApiError ? error.message : 'Connection interrupted. Retrying safely; progression pauses when the connection grace expires.';
   }
 
   async signOut(): Promise<void> {
@@ -197,7 +221,9 @@ export class Connection extends EventTarget {
       this.flight = null;
       this.pending = [];
       this.status = 'signed-out';
-      this.sessionId = crypto.randomUUID();
+      this.tab.reset();
+      this.returning = false;
+      try { sessionStorage.removeItem('redleaf:returning'); } catch { /* Optional UI hint. */ }
       this.message = 'Signed out. Your settlement is saved.';
       this.emit();
     } catch (error) { this.fail(error); }

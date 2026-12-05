@@ -15,16 +15,16 @@ The D1 schema has been applied to the dedicated production database. The Worker 
 ## Verification results — December 5, 2026
 
 - Type checking and the production frontend/Worker builds passed.
-- 36 engine and compiled Worker/D1 integration tests passed, including OAuth state/PKCE, invitations, cross-player isolation, invalid actions, gathering limits, exact retries, simultaneous conflicts, session takeover, expired intervals, and unsupported-save preservation.
-- Two Chromium scenarios passed with a dedicated disposable test database: opening gameplay, a deliberately lost response after commit, exact retry without duplicate gathering, purchase quantities, worker production, building details on touch layouts, refresh recovery, takeover, sign-out, themes, keyboard field notes, and a 390 px viewport.
+- 41 engine and compiled Worker/D1 integration tests passed, including OAuth state/PKCE, invitations, cross-player isolation, invalid actions, gathering limits, exact retries, simultaneous conflicts, session takeover, expired intervals, and unsupported-save preservation.
+- Two Chromium scenarios passed with a dedicated disposable test database: opening gameplay, a deliberately lost response after commit, exact retry without duplicate gathering, purchase quantities, worker production, building details on touch layouts, automatic same-tab refresh recovery, blocked-cookie popup recovery, duplicated-tab fencing, explicit takeover, a single takeover notice, sign-out, themes, keyboard field notes, and a 390 px viewport.
 - The live Worker health check confirms D1 access. Development authentication is restricted to loopback and is absent from the production configuration.
 - [GitHub Actions verification and Pages deployment](https://github.com/danielclowers/redleaf/actions/runs/47580682304) succeeded for implementation commit `33dcf0d`.
 - The published Pages URL returns HTTP 200. A separate Chromium check of the actual published site confirmed loaded assets, the production sign-in button, absence of development sign-in, successful cross-origin API health access, no page errors, and a usable 390 px layout.
 - Live Worker smoke checks passed: database health 200, unauthenticated save access 401, development-login rejection 404, permitted-origin preflight 204, and untrusted-origin rejection 403 without CORS permission.
-- The verified Worker code deployment is version `328bce10-1db7-483c-89de-0be9e22baac5`; the account owner subsequently configured OAuth secrets without sharing their values in chat.
-- The live health check now reports `authenticationConfigured: true`, and the production sign-in button opens GitHub successfully. Secret-name verification confirms both required bindings exist. The authenticated save round trip is awaiting the owner's browser check; mocked provider tests do not substitute for live authorization.
+- The refresh-recovery Worker deployment is version `6e2b7546-10f9-4b0c-b39a-6409cdfd8edd`. OAuth secrets remain configured without their values being shared in chat.
+- The live health check now reports `authenticationConfigured: true`, and the production sign-in button opens GitHub successfully. Secret-name verification confirms both required bindings exist. The owner confirmed successful live sign-in and gameplay. A read-only aggregate D1 query also confirmed a progressed save. Same-tab refresh recovery subsequently passed Worker/D1 and Chromium regressions, including the optional cookie path and popup fallback. Owner confirmation of the deployed refresh correction remains pending. Mocked provider tests do not substitute for live authorization.
 
-The first pass is not considered fully live-verified until that final authentication check is complete.
+The first pass is not considered fully live-verified until the owner confirms refresh recovery after the correction.
 
 ## Capacity assumptions
 

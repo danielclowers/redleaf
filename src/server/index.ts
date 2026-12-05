@@ -41,6 +41,7 @@ export default {
     if (requestOrigin === origin) {
       secured.headers.set('Access-Control-Allow-Origin', origin);
       secured.headers.set('Vary', 'Origin');
+      if (['/auth/resume', '/auth/development'].includes(new URL(request.url).pathname)) secured.headers.set('Access-Control-Allow-Credentials', 'true');
     }
     return secured;
   },

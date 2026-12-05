@@ -6,6 +6,10 @@ The primary inspiration is Trimps. Use Trimps as a gameplay and functional inter
 
 Reference: https://github.com/Trimps/Trimps.github.io
 
+DECEMBER 5 GAMEPLAY/UI CLARIFICATION
+
+Personal gathering is start/stop work: click once to produce continuously, click again to stop, or choose another resource to switch. Repeated clicking must not be the main interaction. Use the provided early Trimps screenshot as a reference for immediate readability, large resource totals, visible active work, purchase readiness, and discoveries, while retaining original appearance and content.
+
 PROJECT OBJECTIVES
 
 - Create an enjoyable incremental game with long-term progression.

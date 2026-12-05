@@ -12,3 +12,5 @@
 - Documented local setup, balancing, architecture, account invitations, release operations, and deferred features.
 - Added bounded GitHub request timeouts and safe OAuth error identifiers to diagnose live configuration failures without exposing provider response details.
 - Fixed refresh recovery to preserve the same gameplay tab, optionally restore authentication automatically, and offer Resume settlement when cross-site cookies are blocked. Duplicated tabs still require takeover, and the takeover notice appears once.
+- Reworked the game screen around large resource cards, active-task controls, visible production and storage timing, construction readiness, a separate workforce, and a filtered chronicle.
+- Added one-click start/stop personal tasks at 2/s, independent of workers, with saved task selection and compatibility for existing settlements.

@@ -34,7 +34,7 @@ export class Connection extends EventTarget {
     setInterval(() => {
       if (this.ownsSession && !this.running && performance.now() >= this.nextAttempt && (this.flight || this.pending.length || this.remaining <= 0 || performance.now() - this.lastContact >= RULES.heartbeatMs)) void this.flush();
       this.emit();
-    }, 500);
+    }, 250);
     window.addEventListener('online', () => { if (this.ownsSession) void this.flush(); });
     window.addEventListener('message', event => {
       if (!API_URL || event.origin !== new URL(API_URL).origin || event.source !== this.popup || event.data?.type !== 'redleaf-auth') return;

@@ -64,7 +64,8 @@ export async function sync(env: Env, player: Player, body: Record<string, unknow
   const messages: string[] = [];
   for (const action of input.actions) {
     try {
-      if (!action || typeof action !== 'object' || !['gather', 'buy', 'assign', 'charter'].includes(action.type)) throw new Error('Unknown action.');
+      if (!action || typeof action !== 'object' || !['work', 'gather', 'buy', 'assign', 'charter'].includes(action.type)) throw new Error('Unknown action.');
+      // Legacy click actions stay bounded for already-open clients; the new UI uses work.
       if (action.type === 'gather') {
         if (!Number.isInteger(action.count) || action.count < 1 || action.count > RULES.clickBurst) throw new Error('Invalid gathering quantity.');
         if (action.count > tokens + 1e-9) throw new Error('Gathering too quickly. Let your workers lend a hand.');

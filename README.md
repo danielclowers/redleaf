@@ -84,3 +84,7 @@ Only one active tab/device can progress a settlement. A second session requires 
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 - [Accepted project brief](redleaf-project-prompt.txt)
+
+### Personal work
+
+Choose a resource once to start gathering at 2/s. Click the active task to stop, or another resource to switch. Settlers work independently. Resources, selected work, purchases, and progress remain server-authoritative; the browser never submits elapsed time or resource totals. Existing saves load with no personal task selected and retain their progress.

@@ -9,9 +9,11 @@ export interface GameState {
   population: number;
   milestones: Milestone[];
   activeSeconds: number;
+  gathering: Resource | null;
 }
 
 export type Action =
+  | { type: 'work'; resource: Resource | null }
   | { type: 'gather'; resource: Resource; count: number }
   | { type: 'buy'; building: Building; quantity: Quantity }
   | { type: 'assign'; job: Job; quantity: Quantity; direction: 1 | -1 }
@@ -26,7 +28,7 @@ export function initialState(): GameState {
     earned: { food: 0, wood: 0, stone: 0, knowledge: 0 },
     buildings: Object.fromEntries(BUILDING_IDS.map(id => [id, 0])) as Record<Building, number>,
     workers: { farmer: 0, woodcutter: 0, stoneworker: 0, scholar: 0 },
-    population: 2, milestones: [], activeSeconds: 0,
+    population: 2, milestones: [], activeSeconds: 0, gathering: null,
   };
 }
 
@@ -42,6 +44,7 @@ export const perWorker = (s: GameState, id: Job) => JOBS[id].baseRate * (1 + s.b
 export function rates(s: GameState): Amounts {
   const result: Amounts = { food: 0, wood: 0, stone: 0, knowledge: 0 };
   for (const id of JOB_IDS) result[JOBS[id].resource] += s.workers[id] * perWorker(s, id);
+  if (s.gathering) result[s.gathering] += RULES.personalRate;
   return result;
 }
 
@@ -114,6 +117,11 @@ export function charterRequirements(s: GameState): string[] {
 
 export function applyAction(s: GameState, action: Action): void {
   switch (action.type) {
+    case 'work': {
+      if (action.resource !== null && (!RESOURCE_IDS.includes(action.resource) || !resourceUnlocked(s, action.resource))) throw new GameError('This resource is not available yet.');
+      s.gathering = action.resource;
+      break;
+    }
     case 'gather': {
       if (!RESOURCE_IDS.includes(action.resource) || !resourceUnlocked(s, action.resource)) throw new GameError('This resource is not available yet.');
       if (!Number.isInteger(action.count) || action.count < 1 || action.count > RULES.clickBurst) throw new GameError('Invalid gathering quantity.');
@@ -155,7 +163,7 @@ function validateQuantity(value: unknown): void {
 }
 
 export function objective(s: GameState): { title: string; detail: string; progress: number } {
-  if (!hasMilestone(s, 'supplies')) return { title: 'Make a beginning', detail: 'Gather 10 food and 10 wood to discover your first workshops.', progress: (Math.min(10, s.earned.food) + Math.min(10, s.earned.wood)) / 20 };
+  if (!hasMilestone(s, 'supplies')) return { title: 'Discover your first workshops', detail: `Gather 10 food and 10 wood. Click a task once to start; click it again to stop.`, progress: (Math.min(10, s.earned.food) + Math.min(10, s.earned.wood)) / 20 };
   if (!s.buildings.farm || !s.buildings.lumberyard) return { title: 'Put the clearing to work', detail: 'Build a farm and a lumberyard. Assign settlers to start automatic production.', progress: (Number(s.buildings.farm > 0) + Number(s.buildings.lumberyard > 0)) / 2 };
   if (!hasMilestone(s, 'homestead')) return { title: 'A place to call home', detail: 'Build your first cottage. Keep 10 food stored to welcome new settlers.', progress: Math.min(1, s.resources.wood / 12) * 0.5 + Math.min(1, s.resources.food / 8) * 0.5 };
   if (!hasMilestone(s, 'stone')) return { title: 'Grow beyond the clearing', detail: 'Welcome 6 settlers and gather 80 wood in total. Expand storage as your supplies grow.', progress: Math.min(1, s.population / 6) * 0.5 + Math.min(1, s.earned.wood / 80) * 0.5 };
@@ -169,6 +177,8 @@ export function objective(s: GameState): { title: string; detail: string; progre
 export function readSave(raw: string): GameState {
   const s = JSON.parse(raw) as GameState;
   if (!s || s.schemaVersion !== RULES.schemaVersion) throw new GameError('This save needs a supported migration. Your progress has been preserved.');
+  // Additive extension: original saves had no personal task. Keep every existing balance.
+  if (s.gathering === undefined) s.gathering = null;
   const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
   if (!s.resources || !s.earned || !s.buildings || !s.workers || !finite(s.population) || !finite(s.activeSeconds) || !Array.isArray(s.milestones)) throw new GameError('Invalid save. Your progress has been preserved.');
   for (const id of RESOURCE_IDS) if (!finite(s.resources[id]) || !finite(s.earned[id])) throw new GameError('Invalid resource data.');
@@ -176,6 +186,7 @@ export function readSave(raw: string): GameState {
   for (const id of JOB_IDS) if (!Number.isInteger(s.workers[id]) || s.workers[id] < 0) throw new GameError('Invalid worker data.');
   if (employed(s) > Math.floor(s.population + 1e-9) || s.population > housing(s) || s.milestones.some(id => !['supplies', 'homestead', 'stone', 'learning', 'charter'].includes(id))) throw new GameError('Invalid progression data.');
   const caps = capacities(s);
+  if (s.gathering !== null && (!RESOURCE_IDS.includes(s.gathering) || !resourceUnlocked(s, s.gathering))) throw new GameError('Invalid gathering task.');
   for (const id of RESOURCE_IDS) if (s.resources[id] > caps[id] + 1e-9 || s.earned[id] + 1e-9 < s.resources[id]) throw new GameError('Invalid resource bounds.');
   return s;
 }

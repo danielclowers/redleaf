@@ -11,14 +11,15 @@ export type Quantity = 1 | 10 | 25 | 'max';
 export const RULES = {
   schemaVersion: 1, heartbeatMs: 8000, graceMs: 20000,
   gatherAmount: 2, clicksPerSecond: 5, clickBurst: 10, batchLimit: 40,
+  personalRate: 2,
   populationPerSecond: 0.09, growthFoodGate: 10, buildingLimit: 500,
 } as const;
 
-export const RESOURCES: Record<Resource, { name: string; verb: string; description: string; color: string }> = {
-  food: { name: 'Food', verb: 'Forage', description: 'Provisions for new settlers and construction.', color: '#8cb56a' },
-  wood: { name: 'Wood', verb: 'Chop', description: 'Timber for shelter, workshops, and storage.', color: '#c99a6b' },
-  stone: { name: 'Stone', verb: 'Gather', description: 'Masonry for a lasting settlement.', color: '#9aaebb' },
-  knowledge: { name: 'Knowledge', verb: 'Study', description: 'Ideas recorded by the scholars of Redleaf.', color: '#b69cdb' },
+export const RESOURCES: Record<Resource, { name: string; verb: string; working: string; description: string; color: string }> = {
+  food: { name: 'Food', verb: 'Forage', working: 'Foraging', description: 'Provisions for new settlers and construction.', color: '#9ed88a' },
+  wood: { name: 'Wood', verb: 'Chop', working: 'Chopping', description: 'Timber for shelter, workshops, and storage.', color: '#e5b67b' },
+  stone: { name: 'Stone', verb: 'Gather', working: 'Gathering', description: 'Masonry for a lasting settlement.', color: '#94c5de' },
+  knowledge: { name: 'Knowledge', verb: 'Study', working: 'Studying', description: 'Ideas recorded by the scholars of Redleaf.', color: '#bca6ee' },
 };
 
 export const BUILDINGS: Record<Building, {

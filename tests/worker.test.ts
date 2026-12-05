@@ -100,6 +100,31 @@ describe('real Worker and D1', () => {
     expect(data.snapshot.player.id).toBe(s.player.id);
   });
 
+  it('persists a task, retries it exactly, and accrues only the lease before a stop', async () => {
+    const s = await acquire();
+    const startBody = input(s, [{ type: 'work', resource: 'food' }]);
+    const started = await (await request('/api/sync', startBody)).json() as SyncResponse;
+    expect(started.snapshot.state.gathering).toBe('food');
+    expect(started.snapshot.state.resources.food).toBe(s.state.resources.food);
+    expect(await (await request('/api/sync', startBody)).json()).toEqual(started);
+    expect((await state()).state.gathering).toBe('food');
+    const now = Date.now();
+    await db.prepare('UPDATE saves SET last_at = ?, active_until = ? WHERE player_id = ?').bind(now - 3600000, now - 3580000, s.player.id).run();
+    const stopped = await (await request('/api/sync', input(started.snapshot, [{ type: 'work', resource: null }]))).json() as SyncResponse;
+    expect(stopped.snapshot.state.resources.food).toBeCloseTo(s.state.resources.food + 40);
+    expect(stopped.snapshot.state.gathering).toBeNull();
+    expect(stopped.snapshot.state.activeSeconds - started.snapshot.state.activeSeconds).toBeCloseTo(20, 5);
+    const after = await (await request('/api/sync', input(stopped.snapshot))).json() as SyncResponse;
+    expect(after.snapshot.state.resources.food).toBe(stopped.snapshot.state.resources.food);
+  });
+
+  it('rejects locked tasks without changing the current activity', async () => {
+    const s = await acquire();
+    const result = await (await request('/api/sync', input(s, [{ type: 'work', resource: 'stone' }, { type: 'work', resource: 'fake' }, { type: 'work' }]))).json() as SyncResponse;
+    expect(result.messages).toHaveLength(3);
+    expect(result.snapshot.state.gathering).toBeNull();
+  });
+
   it('persists gathering and returns an identical receipt for an exact retry', async () => {
     const s = await acquire();
     const body = input(s, [{ type: 'gather', resource: 'wood', count: 1 }]);

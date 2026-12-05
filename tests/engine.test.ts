@@ -12,6 +12,46 @@ function stocked(): GameState {
 }
 
 describe('economy', () => {
+  it('starts, switches, and stops a personal task without repeated clicking', () => {
+    const s = initialState();
+    for (let i = 0; i < 20; i++) applyAction(s, { type: 'work', resource: 'food' });
+    expect(s.resources.food).toBe(0);
+    advance(s, 5); expect(s.resources.food).toBe(10);
+    applyAction(s, { type: 'work', resource: 'wood' });
+    advance(s, 3);
+    expect(s.resources.food).toBe(10); expect(s.resources.wood).toBe(6);
+    applyAction(s, { type: 'work', resource: null });
+    advance(s, 10); expect(s.resources.wood).toBe(6);
+  });
+
+  it('keeps workers producing independently when the personal task stops or switches', () => {
+    const s = initialState(); s.buildings.farm = 1; s.workers.farmer = 1;
+    applyAction(s, { type: 'work', resource: 'food' }); advance(s, 10);
+    expect(s.resources.food).toBeCloseTo((2 + 0.65 * 1.35) * 10);
+    applyAction(s, { type: 'work', resource: 'wood' }); advance(s, 10);
+    expect(s.resources.food).toBeCloseTo(20 + 0.65 * 1.35 * 20);
+    applyAction(s, { type: 'work', resource: null }); advance(s, 10);
+    expect(s.resources.food).toBeCloseTo(20 + 0.65 * 1.35 * 30);
+    expect(s.resources.wood).toBe(20);
+  });
+
+  it('rejects locked or malformed tasks and lets a selected task resume after storage is spent', () => {
+    const s = initialState();
+    expect(() => applyAction(s, { type: 'work', resource: 'stone' })).toThrow();
+    expect(() => applyAction(s, { type: 'work', resource: 'fake' } as never)).toThrow();
+    expect(() => applyAction(s, { type: 'work' } as never)).toThrow();
+    applyAction(s, { type: 'work', resource: 'wood' }); advance(s, 100);
+    expect(s.resources.wood).toBe(100); expect(s.earned.wood).toBe(100);
+    s.resources.wood -= 12; advance(s, 2); expect(s.resources.wood).toBe(92);
+  });
+
+  it('splits personal food production at the growth threshold consistently', () => {
+    const once = initialState(); applyAction(once, { type: 'work', resource: 'food' });
+    const split = structuredClone(once);
+    advance(once, 12); for (let i = 0; i < 48; i++) advance(split, 0.25);
+    expect(once.resources.food).toBeCloseTo(split.resources.food, 8);
+    expect(once.population).toBeCloseTo(split.population, 8);
+  });
   it('starts with only food, wood, two settlers, and a cottage purchase', () => {
     const s = initialState();
     expect(s.population).toBe(2); expect(housing(s)).toBe(4);
@@ -142,22 +182,30 @@ describe('progression and save boundaries', () => {
     s.workers.farmer = 99; expect(() => readSave(JSON.stringify(s))).toThrow();
   });
 
+  it('loads original saves with no personal task and preserves every existing value', () => {
+    const s = stocked();
+    const legacy = { ...s } as Partial<GameState>; delete legacy.gathering;
+    expect(readSave(JSON.stringify(legacy))).toEqual(s);
+    expect(() => readSave(JSON.stringify({ ...s, gathering: 'fake' }))).toThrow();
+    expect(() => readSave(JSON.stringify({ ...initialState(), gathering: 'stone' }))).toThrow();
+  });
+
   it('the entire charter is reachable from the initial state without changing balances directly', () => {
     const s = initialState();
     let elapsed = 0;
     const gather = (resource: 'food' | 'wood' | 'stone' | 'knowledge', target: number) => {
       if (target > capacities(s)[resource]) throw new Error(`Storage trap: ${resource} ${target}`);
+      applyAction(s, { type: 'work', resource });
       let safety = 0;
-      while (s.resources[resource] < target && safety++ < 1000) {
-        advance(s, 0.2); elapsed += 0.2;
-        applyAction(s, { type: 'gather', resource, count: 1 });
+      while (s.resources[resource] < target && safety++ < 2400) {
+        advance(s, 0.5); elapsed += 0.5;
       }
       expect(s.resources[resource]).toBeGreaterThanOrEqual(target);
     };
     const build = (id: Building) => { const price = cost(s, id); for (const resource of RESOURCE_IDS) if (price[resource]) gather(resource, price[resource]!); buy(s, id); };
     gather('food', 10); gather('wood', 10);
     expect(elapsed).toBeLessThan(60);
-    build('farm'); build('lumberyard');
+    build('farm'); expect(elapsed).toBeLessThan(30); build('lumberyard');
     applyAction(s, { type: 'assign', job: 'farmer', direction: 1, quantity: 1 });
     applyAction(s, { type: 'assign', job: 'woodcutter', direction: 1, quantity: 1 });
     build('cottage'); build('warehouse'); build('granary');
@@ -174,6 +222,6 @@ describe('progression and save boundaries', () => {
     expect(hasMilestone(s, 'charter')).toBe(true);
     expect(readSave(JSON.stringify(s))).toEqual(s);
     expect(elapsed).toBeLessThan(1200);
-    console.info(`Reference active/manual charter path: ${Math.ceil(elapsed)} simulated seconds.`);
+    console.info(`Reference start/stop charter path: ${Math.ceil(elapsed)} simulated seconds.`);
   });
 });

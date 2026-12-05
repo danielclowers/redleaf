@@ -2,7 +2,7 @@
 
 ## First pass — implemented; live verification in progress
 
-- Deterministic economy, manual gathering, workers, population, storage, and a settlement charter.
+- Deterministic economy, sustained start/stop gathering, independent workers, population, storage, and a settlement charter.
 - Progressive compact interface, keyboard controls, touch-accessible explanations, dark/light themes.
 - Invitation-only GitHub sign-in, authoritative D1 saves, retries, revision guards, and session takeover.
 - Engine/integration/browser checks and GitHub Pages + Worker deployment.

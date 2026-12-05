@@ -14,6 +14,6 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } }],
   webServer: [
     { command: 'node scripts/e2e-server.mjs', wait: { stdout: /Ready on http:\/\/(?:localhost|127\.0\.0\.1):8788/ }, timeout: 120000 },
-    { command: 'npm run dev -- --port 5174', wait: { stdout: /Local:.*http:\/\/127\.0\.0\.1:5174/ }, env: { VITE_API_URL: 'http://127.0.0.1:8788' }, timeout: 120000 },
+    { command: 'npm run dev -- --port 5174 --bypass-lock', wait: { stdout: /Local:.*http:\/\/127\.0\.0\.1:5174/ }, env: { VITE_API_URL: 'http://127.0.0.1:8788' }, timeout: 120000 },
   ],
 });

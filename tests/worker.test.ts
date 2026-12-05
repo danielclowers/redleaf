@@ -8,6 +8,7 @@ let mf: Miniflare;
 let db: D1Database;
 let token = '';
 let oauthIdentity = { id: 987654, login: 'uninvited-settler' };
+let oauthTokenResponse: Record<string, string> = { access_token: 'fixture-access-token' };
 async function request(path: string, body?: unknown, auth = token, origin = ORIGIN): Promise<Response> {
   return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual', headers: { Origin: origin, ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
 }
@@ -30,7 +31,10 @@ beforeAll(async () => {
     bindings: { FRONTEND_URL: `${ORIGIN}/redleaf/`, ADMIN_GITHUB_ID: '119876664', DEV_AUTH: 'true', GITHUB_CLIENT_ID: 'fixture-client', GITHUB_CLIENT_SECRET: 'fixture-secret' },
     outboundService: async request => {
       const url = new URL(request.url);
-      if (url.href === 'https://github.com/login/oauth/access_token') return MiniflareResponse.json({ access_token: 'fixture-access-token' });
+      if (url.href === 'https://github.com/login/oauth/access_token') {
+        if (request.headers.get('User-Agent') !== 'Redleaf') return MiniflareResponse.json({ error: 'missing_user_agent' }, { status: 403 });
+        return MiniflareResponse.json(oauthTokenResponse);
+      }
       if (url.href === 'https://api.github.com/user') return MiniflareResponse.json(oauthIdentity);
       return new MiniflareResponse('Unexpected external request', { status: 502 });
     },
@@ -200,6 +204,16 @@ describe('GitHub identity and invitations', () => {
     const flow = await start();
     const response = await callback({ ...flow, cookie: 'redleaf_oauth=wrong' });
     expect(await response.text()).toContain('could not be verified');
+  });
+
+  it('reports safe provider diagnostics without exposing response details', async () => {
+    oauthTokenResponse = { error: 'incorrect_client_credentials', error_description: 'private-provider-response-must-not-appear' };
+    try {
+      const html = await (await callback(await start())).text();
+      expect(html).toContain('incorrect_client_credentials');
+      expect(html).not.toContain('private-provider-response-must-not-appear');
+      expect(html).not.toMatch(/"token":"[a-f0-9]{64}"/);
+    } finally { oauthTokenResponse = { access_token: 'fixture-access-token' }; }
   });
 
   it('rejects uninvited GitHub identities without creating their player or save', async () => {

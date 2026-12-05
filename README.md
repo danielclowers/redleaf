@@ -43,7 +43,7 @@ The first administrator is GitHub user ID `119876664` (`danielclowers`), configu
 1. Register a [GitHub OAuth application](https://github.com/settings/applications/new) named Redleaf.
 2. Set homepage URL to `https://danielclowers.github.io/redleaf/`.
 3. Set callback URL to `https://redleaf-api.guild-api.workers.dev/auth/callback`.
-4. Generate a client secret, then run `npm run configure:github` in your own interactive terminal. The script prompts for the client ID and hidden secret, and sends them directly to Cloudflare secret storage. Do not paste credentials into chat or commit them.
+4. Copy the **Client ID** from the OAuth application's settings page and use **Generate a new client secret** to obtain its matching secret. Run `npm run configure:github` in your own interactive terminal. The script prompts for those two values and sends them directly to Cloudflare secret storage with disk logging disabled. The secret input is hidden. Do not paste credentials into chat or commit them.
 5. Check the API health endpoint reports `authenticationConfigured: true`, then sign in from the game.
 
 The app requests GitHub identity with no repository scope. It verifies state and PKCE. Sessions use an HttpOnly cookie in a top-level Worker popup and an in-memory bearer token in the frontend. Refreshing requires clicking sign-in again; an existing Worker session can resume without another GitHub authorization. This avoids third-party-cookie dependence. Sign-out revokes the current authentication token and pauses this tab's active gameplay session.

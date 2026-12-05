@@ -24,6 +24,6 @@ if (!/^[a-zA-Z0-9_.-]{10,100}$/.test(clientId) || !/^[a-zA-Z0-9_]{20,200}$/.test
 const result = spawnSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'secret', 'bulk', '--env='], {
   input: JSON.stringify({ GITHUB_CLIENT_ID: clientId, GITHUB_CLIENT_SECRET: clientSecret }),
   stdio: ['pipe', 'inherit', 'inherit'],
-  env: { ...process.env, WRANGLER_LOG_PATH: '.wrangler/logs' },
+  env: { ...process.env, WRANGLER_WRITE_LOGS: 'false', WRANGLER_LOG_SANITIZE: 'true', WRANGLER_SEND_METRICS: 'false' },
 });
 process.exit(result.status ?? 1);

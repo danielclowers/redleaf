@@ -102,12 +102,17 @@ export async function authRoute(request: Request, env: Env): Promise<Response | 
       const saved = await env.DB.prepare('DELETE FROM oauth_states WHERE state_hash = ? AND expires_at > ? RETURNING verifier').bind(await hash(state), Date.now()).first<{ verifier: string }>();
       if (!saved) throw new HttpError(400, 'Sign-in expired. Please try again.');
       const exchange = await fetch('https://github.com/login/oauth/access_token', {
-        method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'Redleaf' },
         body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: `${url.origin}/auth/callback`, code_verifier: saved.verifier }),
+        signal: AbortSignal.timeout(15000),
       });
-      const result = await exchange.json() as { access_token?: string };
-      if (!exchange.ok || !result.access_token) throw new HttpError(502, 'GitHub authorization failed. Please try again.');
-      const response = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${result.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Redleaf' } });
+      const result = await exchange.json() as { access_token?: string; error?: string };
+      if (!exchange.ok || !result.access_token) {
+        // Return only documented error identifiers, never upstream response bodies or credentials.
+        const code = result.error && ['incorrect_client_credentials', 'redirect_uri_mismatch', 'bad_verification_code', 'unverified_user_email'].includes(result.error) ? result.error : `http_${exchange.status}`;
+        throw new HttpError(502, `GitHub authorization failed (${code}). Please try again.`);
+      }
+      const response = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${result.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Redleaf' }, signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new HttpError(502, 'Could not verify your GitHub identity.');
       const identity = await response.json() as Identity;
       const player = await authorizeIdentity(identity, env);

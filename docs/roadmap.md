@@ -7,7 +7,7 @@
 - Invitation-only GitHub sign-in, authoritative D1 saves, retries, revision guards, and session takeover.
 - Engine/integration/browser checks and GitHub Pages + Worker deployment.
 
-Local verification, GitHub Actions, Pages publication, and production browser/API smoke checks pass. Account-owner OAuth configuration and the live authenticated save check remain in progress; follow `deployment.md` for evidence.
+Local verification, GitHub Actions, Pages publication, OAuth configuration, and production browser/API smoke checks pass. The live authenticated save check remains in progress; follow `deployment.md` for evidence.
 
 ## Later
 

@@ -10,3 +10,4 @@
 - Bounded connected progression with server-time intervals and no offline catch-up.
 - Added engine, production Worker/D1, OAuth, and Chromium gameplay checks, plus GitHub Pages deployment validation.
 - Documented local setup, balancing, architecture, account invitations, release operations, and deferred features.
+- Added bounded GitHub request timeouts and safe OAuth error identifiers to diagnose live configuration failures without exposing provider response details.

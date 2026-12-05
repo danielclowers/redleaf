@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "redleaf-api",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "vars": {
+    "FRONTEND_URL": "https://danielclowers.github.io/redleaf/",
+    "ADMIN_GITHUB_ID": "119876664"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "redleaf", "database_id": "2c553849-b27e-4256-be44-7492ec1acb53", "migrations_dir": "migrations" }],
+  "env": {
+    "development": {
+      "name": "redleaf-api-dev",
+      "vars": { "FRONTEND_URL": "http://127.0.0.1:5173/redleaf/", "ADMIN_GITHUB_ID": "119876664", "DEV_AUTH": "true" },
+      "d1_databases": [{ "binding": "DB", "database_name": "redleaf", "database_id": "2c553849-b27e-4256-be44-7492ec1acb53", "migrations_dir": "migrations" }]
+    }
+  }
+}

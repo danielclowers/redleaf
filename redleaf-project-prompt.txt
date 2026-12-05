@@ -1,0 +1,189 @@
+REDLEAF — PROJECT BRIEF AND IMPLEMENTATION REQUEST
+
+We are building a new browser-based multiplayer incremental idle game called Redleaf.
+
+The primary inspiration is Trimps. Use Trimps as a gameplay and functional interface reference, but develop original code, terminology, balancing, and content. Inspect the reference before implementation; do not copy its code or assets.
+
+Reference: https://github.com/Trimps/Trimps.github.io
+
+PROJECT OBJECTIVES
+
+- Create an enjoyable incremental game with long-term progression.
+- Prioritize simplicity, readability, and gameplay depth.
+- Use a medieval fantasy setting with occasional subtle references to technical writing and open source development.
+- Support a small private team of players who can eventually view each other's progression and cooperate through one shared guild.
+- Make reasonable independent design decisions without repeatedly requesting approval. Document significant decisions and assumptions.
+- Complete the first pass through a live, tested deployment: GitHub Pages frontend, Cloudflare Workers backend, and Cloudflare D1 authoritative saves. Local scaffolding, an interface mockup, or an in-memory-only deployment does not satisfy this request.
+
+TECHNICAL ARCHITECTURE
+
+- TypeScript, HTML, CSS, and Vite.
+- GitHub Pages for frontend hosting, using the danielclowers GitHub account.
+- Cloudflare Workers for the backend and Cloudflare D1 for the database, using the user's existing Cloudflare account with a new dedicated Worker and database.
+- Database-backed player saves as the authoritative source of progression.
+- localStorage exclusively for nonessential interface preferences such as theme and purchase quantity. Do not store progression or authentication secrets there.
+- Server-side validation of gameplay transactions.
+- No continuously running server-side game loop.
+- No offline progression and no WebSocket requirement.
+- Keep dependencies modest and the code modular, maintainable, and data-driven. Separate the gameplay engine, content definitions, interface, persistence, and multiplayer systems without introducing unnecessary abstractions.
+
+Use a deterministic gameplay engine that can run on the server and support client prediction. Use server-controlled timestamps and configurable formulas. Calculate automatic production and population growth on demand during requests; do not write to D1 every animation frame or simulate every elapsed second individually.
+
+Establish the persistence interface, database schema, and migrations early. A temporary in-memory development adapter is acceptable for isolated development and tests. The deployed game must use real D1 persistence, and production must never silently fall back to temporary saves.
+
+AUTHORITATIVE ACTIONS AND SAVE SAFETY
+
+- Clients submit gameplay intentions, never trusted resource balances, elapsed time, unlock state, or population totals.
+- Validate action types, quantities, unlock requirements, costs, worker availability, and all numeric bounds on the server.
+- Manual gathering must feel responsive. Use client prediction and small bounded batches where useful, with a documented server-enforced gathering rate and burst limit. A client-reported click total is not proof of valid gathering.
+- Use server snapshots to reconcile predicted state and clearly communicate rejected actions or lost connectivity.
+- Ensure retries cannot duplicate purchases, gathering rewards, or other mutations. Define action identifiers, ordering, and duplicate handling.
+- Protect read-modify-write operations with atomic database operations or revision checks. Use monotonically increasing save revisions and a distinct schema version for migrations.
+- Permit only one active gameplay session per player. A second tab or device may explicitly take over; the previous session must stop progressing and mutating the save. Session fencing must prevent delayed requests from the previous session from succeeding.
+- Make save mutations, revision updates, and retry protection consistent so a partially completed request cannot grant duplicate rewards.
+- Validate stored saves and provide a migration path. Do not reset player progress silently after an update.
+
+ONLINE PROGRESSION RULES
+
+- Progression requires an open, connected game with a valid active gameplay session.
+- A background tab may continue progressing while it maintains the required server contact. Browser suspension or loss of contact eventually pauses progression.
+- Define and document a heartbeat interval and a short, bounded connection grace period. Award elapsed time only within server-authorized active intervals and never repeatedly renew an interval from client timestamps.
+- Do not grant catch-up rewards for time after the prior active interval expired. Returning after minutes, hours, or days starts a new active interval without offline production or population growth.
+- Handle brief network interruptions predictably. Show when production is predicted, confirmed, reconnecting, or paused, without overwhelming the interface.
+- Document the maximum grace-period accrual that may occur after an abrupt disconnect. Account for the fact that the server cannot detect the exact instant a browser closes.
+
+ACCOUNTS AND ACCESS — REQUIRED IN THE FIRST PASS
+
+Persistent saves need durable player identity immediately, even though social multiplayer features come later.
+
+- Implement minimal invitation-only authentication and sign-out using an established authentication approach. Select and document the smallest practical solution compatible with GitHub Pages and Workers.
+- Establish the initial administrator and a practical way to invite additional approved players. An administrator command or documented maintenance workflow is sufficient initially; a full admin interface is deferred.
+- Enforce authentication, invitation eligibility, and per-player save ownership on the backend. Hiding frontend controls is insufficient.
+- Ensure a player can sign out, sign back in, and recover the same save, including on another browser or device.
+- Design session handling for the actual frontend/backend origins. Account for cross-origin requests, browser credential restrictions, token expiration, logout, and CSRF protection where applicable.
+- Keep authentication and deployment secrets out of frontend bundles, repository history, URLs, logs, and localStorage. Use appropriate server secrets and protected session handling.
+- Gameplay access is invitation-only. Do not assume this makes frontend files or repository contents private.
+
+OVERALL GAMEPLAY ROADMAP
+
+Build toward a Trimps-inspired loop containing:
+
+- Manual resource gathering and automatic resource production.
+- Resource storage limits, population growth, and worker allocation.
+- Repeatable building purchases and increasing building and upgrade costs.
+- Research and technology unlocks.
+- Weapons, armor, shields, and equipment upgrades.
+- Automatic combat and region-based progression.
+- Resource rewards from combat and optional exploration areas.
+- Achievements.
+- Permanent progression through a future prestige system called Legacies.
+
+Planned resources: Food, Wood, Stone, Iron, Knowledge, and Gold.
+
+Planned buildings: Cottage, Farm, Lumberyard, Quarry, Mine, Granary, Warehouse, Blacksmith, Barracks, and Library.
+
+Planned worker professions: Farmer, Woodcutter, Stoneworker, Miner, and Scholar.
+
+These are the initial content roadmap, not a requirement to expose every item in the first playable version. Introduce content only when it has a meaningful role. In particular, defer Gold, military buildings, and equipment until their supporting systems exist. Document any other deferred content.
+
+FIRST PLAYABLE GAMEPLAY SCOPE
+
+Implement a complete early-game progression arc focused on:
+
+1. Manual resource gathering.
+2. Automatic resource production.
+3. Population growth.
+4. Repeatable buildings with increasing costs.
+5. Worker allocation and reassignment.
+6. Storage capacities and storage expansion.
+7. Progressive content unlocks and meaningful milestones.
+8. A functional, compact gameplay interface with dark and light themes.
+
+Choose the subset of resources, buildings, and professions needed to make this arc coherent. A small research system may be included if it supports the arc; combat, equipment, exploration, achievements, Legacies, and guild systems are deferred unless needed and explicitly documented as a limited scope addition.
+
+Define a clear first-version objective, such as establishing a self-sustaining settlement through a sequence of production and infrastructure milestones. Reaching it should acknowledge completion of the available arc while allowing continued play. Do not present unimplemented systems as working features.
+
+Use configurable formulas and content definitions so balance changes do not require edits throughout the codebase. Document costs, scaling, production rates, population rules, and unlock conditions. Avoid circular unlock dependencies, purchases that exceed every attainable storage capacity, and states that permanently prevent further progression.
+
+Players should begin with very few available actions and discover additional systems quickly. Aim for a meaningful unlock within the first minute and several meaningful decisions in the first five minutes. Playtest the opening arc and adjust based on observed pacing; automated formula tests alone are insufficient.
+
+INTERFACE
+
+Closely follow the functional design philosophy of Trimps:
+
+- Primarily text, buttons, tables, counters, and progress bars.
+- Compact desktop-first layout that remains usable on smaller screens.
+- Dark and light themes.
+- Clear resource amounts, capacities, production rates, purchase costs, and upgrade benefits.
+- Purchase quantity controls such as 1, 10, 25, and Max, with consistent rounding and affordability rules.
+- Disabled purchases when resources are insufficient and understandable explanations of unmet requirements.
+- Informative tooltips whose essential information is also accessible using keyboard focus and touch.
+- Minimal navigation, readable contrast, visible focus indicators, and labeled controls.
+- Hide locked gameplay content until its introduction. Show the next meaningful objective without displaying the entire future technology tree.
+- No character sprites, character movement, or decorative animations.
+- No excessive cards, rounded containers, gradients, or whitespace.
+- Avoid a generic modern SaaS dashboard appearance.
+
+The interface should feel like an actual browser-based incremental game. Keep technical diagnostics in development tools or documentation; show players only connection and save information that helps them understand the state of their game.
+
+FUTURE MULTIPLAYER
+
+Design the architecture to eventually support:
+
+- One shared guild.
+- Player profiles, online status, and player statistics.
+- Leaderboards and a guild activity feed.
+- Shared resource contribution projects and permanent guild-wide bonuses.
+- Administrator tools beyond the minimal first-pass invitation workflow.
+
+Social multiplayer is asynchronous and optional. Individual progression must never depend on another player being online. Invitation-only identity and individual database saves are required now; guild gameplay and social interfaces are deferred. Do not build empty multiplayer screens or speculative infrastructure for every future feature.
+
+TESTING AND ACCEPTANCE
+
+Include meaningful automated tests for:
+
+- Resource production and storage caps.
+- Purchase costs, cost scaling, bulk purchases, Max, and rounding.
+- Population growth and housing limits.
+- Worker allocation constraints and reassignment.
+- Unlock conditions, progression calculations, and opening-arc reachability.
+- Active-session time accounting, bounded disconnect grace, and absence of offline progression.
+- Invalid actions, unauthorized save access, and gathering rate limits.
+- Duplicate requests, conflicting save revisions, and session takeover.
+- Persistence round trips and save schema migrations when introduced.
+
+Use controlled clocks and disposable databases or fixtures for automated tests. Do not mutate production player data during verification.
+
+Run type checking, an appropriate production build, and the automated test suite. Verify the interface in a browser, including the opening progression arc, quantity controls, both themes, and a narrow viewport. If the available environment cannot perform a required check, state that limitation explicitly and provide a concrete verification procedure.
+
+DEPLOYMENT AND LIVE VERIFICATION
+
+- Prepare the GitHub repository under danielclowers, respecting any existing remote or project setup discovered at implementation time. Use redleaf as the intended repository name if available; do not overwrite an unrelated repository.
+- Configure Vite asset paths and navigation for the actual GitHub Pages URL, including the repository subpath when applicable.
+- Deploy a dedicated Cloudflare Worker and D1 database. Apply versioned migrations through a documented process and configure the database binding.
+- Configure the actual API URL, permitted frontend origin, authentication callbacks, and required secrets. Never embed Cloudflare credentials in the frontend.
+- Use reproducible deployment commands or workflows. Keep test data separate from production saves and document the frontend/backend deployment order and compatibility expectations.
+- Size heartbeat frequency and database activity for a small private group. Document the expected request/write pattern and relevant service limits before deployment; do not assume hosted usage is unlimited or free.
+- Use browser-based authentication or appropriately scoped environment/CI credentials. Do not ask the user to paste passwords or API tokens into chat. Ask for user interaction only when authentication, account policy, or a real permission boundary requires it.
+- Verify the deployed Pages URL loads assets and reaches the Worker; approved players can sign in; unapproved access is rejected; gameplay works; and D1 progress survives refresh and sign-out/sign-in.
+- Verify a second session cannot duplicate progression, and returning after the active interval expires gives no offline rewards.
+- Provide the live game URL, repository URL, deployment status, validation results, and any remaining limitations. Do not call the first pass complete while a required backend or authentication step remains a placeholder.
+
+DOCUMENTATION
+
+Maintain:
+
+- README.md: setup, development, tests, authentication, deployment, and live URLs.
+- docs/game-design.md: gameplay loop, first-version objective, unlocks, and online progression semantics.
+- docs/architecture.md: module boundaries, action protocol, identity, session handling, persistence, and save versioning.
+- docs/balancing.md: formulas, initial values, expected pacing, and playtest observations.
+- docs/roadmap.md: clear separation between delivered first-pass features and later gameplay/multiplayer work.
+- CHANGELOG.md: meaningful implemented changes.
+
+DEVELOPMENT PROCESS
+
+First, inspect the workspace and reference, establish the architecture, and document the implementation plan. Then implement, test, playtest, and deploy the functional first version. Do not stop after producing a plan or scaffolding.
+
+Make independent decisions about initial balancing, naming, formulas, authentication approach, and routine implementation details. Record significant tradeoffs so they can be reviewed later. Use the smallest maintainable solution that satisfies the requirements.
+
+The goal is a live, playable incremental game with reliable server-authoritative progression, not merely a proof of concept or interface mockup.

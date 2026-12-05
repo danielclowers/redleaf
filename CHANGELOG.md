@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 — December 5, 2026
+
+- Added an original settlement economy with gathering, workers, population growth, seven repeatable buildings, storage, and permanent discovery milestones.
+- Added a reachable settlement charter as the first chapter's completion objective.
+- Built a compact responsive interface with dark/light themes, quantity controls, production rates, field notes, and a settlement chronicle.
+- Implemented GitHub OAuth with state/PKCE, invitation claims, a bootstrap administrator, and opaque session authentication.
+- Implemented authoritative D1 saves with atomic revision guards, exact retries, gathering limits, and explicit session takeover.
+- Bounded connected progression with server-time intervals and no offline catch-up.
+- Added engine, production Worker/D1, OAuth, and Chromium gameplay checks, plus GitHub Pages deployment validation.
+- Documented local setup, balancing, architecture, account invitations, release operations, and deferred features.

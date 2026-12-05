@@ -1,0 +1,43 @@
+# Deployment and verification
+
+## Provisioned resources
+
+| Component | Address / identifier |
+| --- | --- |
+| Repository | https://github.com/danielclowers/redleaf |
+| GitHub Pages | https://danielclowers.github.io/redleaf/ |
+| Worker | https://redleaf-api.guild-api.workers.dev |
+| D1 database | `redleaf` / `2c553849-b27e-4256-be44-7492ec1acb53` |
+| Administrator | GitHub ID `119876664` |
+
+The D1 schema has been applied to the dedicated production database. The Worker health endpoint verifies the binding and reports whether both GitHub OAuth secrets are configured. It exposes no credential values or save contents. Workers observability is disabled to avoid unnecessary runtime data collection in this small private game.
+
+## Verification results — December 5, 2026
+
+- Type checking and the production frontend/Worker builds passed.
+- 36 engine and compiled Worker/D1 integration tests passed, including OAuth state/PKCE, invitations, cross-player isolation, invalid actions, gathering limits, exact retries, simultaneous conflicts, session takeover, expired intervals, and unsupported-save preservation.
+- Two Chromium scenarios passed with a dedicated disposable test database: opening gameplay, a deliberately lost response after commit, exact retry without duplicate gathering, purchase quantities, worker production, building details on touch layouts, refresh recovery, takeover, sign-out, themes, keyboard field notes, and a 390 px viewport.
+- The live Worker health check confirms D1 access. Development authentication is restricted to loopback and is absent from the production configuration.
+- GitHub Pages publication is being started. Live GitHub sign-in/save verification is pending account-owner OAuth configuration; mocked provider tests do not substitute for it.
+
+The first pass is not considered fully live-verified until that final authentication check is complete.
+
+## Capacity assumptions
+
+An idle connected player generates approximately 450 heartbeat requests and 450 save-row writes per hour, or 10,800 of each over 24 hours. Manual actions add requests, batched with a 250 ms debounce and a 500 ms queue check. Each successful gameplay request reads the indexed authentication/player records, reads the player's save, and conditionally updates one save row. The retry receipt is stored in that same row, so no growing per-click action log is required.
+
+Five players connected for eight hours generate approximately 18,000 baseline requests and save writes, plus manual actions and authentication. Ten players connected around the clock would already generate 108,000 baseline requests/writes daily. Other applications in the account also consume applicable shared limits. Review actual account metrics as play grows.
+
+As checked on December 5, 2026, the [Workers Free plan](https://developers.cloudflare.com/workers/platform/pricing/) includes 100,000 requests/day and 10 ms CPU/invocation; [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) includes 5 million rows read/day, 100,000 rows written/day, and 5 GB total storage. Index maintenance and authentication add usage. These are planning figures, not a guarantee that this account's usage is free. No paid plan or billing setting was changed. Free-tier exhaustion can temporarily interrupt saves; the client preserves its last confirmed snapshot and reports the interruption.
+
+## Release procedure
+
+1. Run `npm run check` and browser tests against disposable local data.
+2. Review new schema/save migrations and export existing production data before an incompatible change.
+3. Apply remote migrations, then deploy a backend compatible with the currently published frontend.
+4. Confirm `/health`, allowed CORS origin, and unauthenticated rejection. Never enable development auth in production.
+5. Push the verified frontend to `main` and follow the GitHub Pages workflow to completion.
+6. Visit the actual Pages URL, sign in as an approved player, gather resources, and verify persistence after refresh/sign-in. Verify rejection of unapproved identities, session takeover, and no long-gap catch-up using disposable accounts/data where possible.
+7. Record any check requiring an account-owner interaction separately from automated tests.
+
+To roll back a frontend-only regression, deploy the previous known-good commit through the Pages workflow. Backend rollback must remain compatible with the current schema; do not blindly reverse migrations or clear player saves.

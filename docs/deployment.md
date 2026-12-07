@@ -32,6 +32,8 @@ Settlement redraws now restore keyboard focus only after all dynamic panel value
 
 Local type checking and the production build passed. An isolated browser fixture reproduced the original jump, then verified zero scroll movement and preserved focus for building, assigning/releasing workers, and changing quantity at widths 390, 768, 1024, 1280, and 1440 px with a 600 px viewport height. The opening-game browser scenario now checks stable horizontal and vertical scroll through construction and assignment at 1024 × 600, including server confirmation and retained assignment-button focus.
 
+[GitHub verification and Pages deployment](https://github.com/danielclowers/redleaf/actions/runs/47948109235) succeeded for source commit `f5c0a5dadd55f8e0c71fad2be63f29e6948ca104`, including all 76 engine/Worker/D1 tests and all four browser scenarios. Production Chromium confirmed the published bundle matches the tested build and passed theme/font/popup/resume/mobile checks. The same isolated fixture against the published client passed all 20 viewport/action combinations with zero scroll movement and retained focus. No real player data or backend changes were required.
+
 ## Calmer counter precision — December 7, 2026
 
 Resource amounts now show one decimal place, including abbreviated thousands. The existing animation-frame updates still keep storage and population bars smooth; only displayed precision changes. Balances continue to truncate rather than round up, so the display does not promise resources that are not available. The opening-game browser check also verifies one decimal place while retaining its counter-update cadence assertion.

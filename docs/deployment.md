@@ -26,6 +26,10 @@ The D1 schema has been applied to the dedicated production database. The Worker 
 
 The owner’s next live check should cover the revised interface, one-click start/stop tasks, and recovery of progress/task selection after refresh. Local gameplay reached a farm and its first assigned worker in about 17 seconds; the updated deterministic path also requires a first farm within 30 simulated seconds.
 
+## Password minimum — December 7, 2026
+
+New passwords now require 10–128 characters in registration, recovery, and account settings. Existing sign-ins retain their previous verification behavior. All 76 engine/Worker/D1 tests pass, with exact-ten-character account flows and nine-character rejection covered. The invite-account Chromium scenario also passes with a ten-character password. Worker version `31320b50-0358-474d-80a7-dbc057f958df` is deployed and its health check passes. No schema or secret changes were needed. [GitHub verification and Pages deployment](https://github.com/danielclowers/redleaf/actions/runs/47921649875) succeeded for source commit `ab90d5910872b92f5a232fbb8f3312d76754d480`, including all four browser scenarios. A production Chromium visit confirmed the published application matches the verified build and the registration form uses a minimum of ten characters; resume, mobile layout, and page-error checks also passed.
+
 ## Invite-code accounts — December 7, 2026
 
 Migration `0003_invite_accounts.sql` adds reserved normalized names, credentials, single-use invite/recovery codes, and bounded-attempt counters. A production preflight found zero existing case-insensitive name collisions. No settlement save JSON or role identifier is rewritten. Provision `AUTH_PEPPER` once with `npm run configure:accounts`; the script preserves any existing pepper and never prints it or writes it locally. Do not rotate it casually. New players need no OAuth setup.

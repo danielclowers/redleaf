@@ -30,6 +30,8 @@ The owner’s next live check should cover the revised interface, one-click star
 
 Resource amounts now show one decimal place, including abbreviated thousands. The existing animation-frame updates still keep storage and population bars smooth; only displayed precision changes. Balances continue to truncate rather than round up, so the display does not promise resources that are not available. The opening-game browser check also verifies one decimal place while retaining its counter-update cadence assertion.
 
+Local type checking, the production build, and the opening-game Chromium scenario passed. [GitHub verification and Pages deployment](https://github.com/danielclowers/redleaf/actions/runs/47941590389) succeeded for source commit `725842d8d56868beafa91eea556ccbba5ec81b2f`, including all 76 engine/Worker/D1 tests and all four browser scenarios. Production Chromium confirmed the served bundle matches the tested build and passed theme/font/popup/resume/mobile checks. The published client with isolated mocked API data displayed 17 distinct tenths values in 700 ms, four values with reduced motion, and one stable value after grace expiry (18.7, below the 18.75 production cap). No real player data, backend deployment, or migration was needed.
+
 ## Smooth counters — December 7, 2026
 
 Resource counters and storage/population bars now paint on browser animation frames; expensive control/building updates and network cadence remain independent. Cached formatters show hundredths and text scales to the available card width. Values still use bounded client prediction, with immediate spending/reconciliation and no interpolation past the granted production interval. Reduced motion and hidden views disable the animation loop.

@@ -52,6 +52,7 @@ footer { display: flex; justify-content: space-between; padding: 1rem 1.75rem; f
 progress { display: block; appearance: none; -webkit-appearance: none; border: 0; width: 100%; height: 9px; background: var(--inset); overflow: hidden; border-radius: 3px; color: var(--resource, var(--green)); }
 progress::-webkit-progress-bar { background: var(--inset); border-radius: 3px; }
 progress::-webkit-progress-value { background: var(--resource, var(--green)); border-radius: 2px; transition: width .25s linear; }
+.resource progress::-webkit-progress-value, .population progress::-webkit-progress-value { transition: none; }
 progress::-moz-progress-bar { background: var(--resource, var(--green)); border-radius: 2px; }
 .objective progress { height: 5px; --resource: var(--accent); }
 
@@ -69,8 +70,8 @@ progress::-moz-progress-bar { background: var(--resource, var(--green)); border-
 .resource-heading h2 { display: flex; gap: .5rem; align-items: center; color: var(--resource); font-size: 1rem; }
 .resource-heading svg { width: 20px; height: 20px; }
 .task-badge, .capped { color: var(--resource); font-size: .75rem; font-weight: 700; letter-spacing: .07em; border: 1px solid color-mix(in srgb, var(--resource) 35%, var(--panel)); border-radius: 3px; padding: .2rem .35rem; }
-.resource-numbers { display: flex; align-items: baseline; gap: .55rem; margin: .7rem 0 1rem; white-space: nowrap; }
-.resource-numbers strong { font-size: clamp(2rem, 2.7vw, 3rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
+.resource-numbers { --counter-size: clamp(2rem, 2.7vw, 3rem); --cap-space: 4rem; container-type: inline-size; display: flex; align-items: baseline; gap: .55rem; margin: .7rem 0 1rem; white-space: nowrap; }
+.resource-numbers strong { font-size: min(var(--counter-size), calc((100cqw - var(--cap-space)) / var(--counter-width, 3))); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
 .resource-numbers > span { color: var(--muted); font-size: .95rem; }
 .resource progress { height: 10px; border: 1px solid color-mix(in srgb, var(--resource) 15%, var(--line)); }
 .rate-line { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin: .7rem 0 .9rem; }
@@ -204,7 +205,7 @@ dialog dd { margin: 0; }
   .rate-line { align-items: flex-start; flex-direction: column; gap: .25rem; }
   .building-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chronicle { max-height: 410px; }
-  .resource-numbers strong { font-size: 2.2rem; }
+  .resource-numbers { --counter-size: 2.2rem; }
   .masthead, .statusbar, footer { padding-left: 1.25rem; padding-right: 1.25rem; }
   #content { padding-left: 1.25rem; padding-right: 1.25rem; }
 }
@@ -214,7 +215,7 @@ dialog dd { margin: 0; }
   .building-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chronicle { max-height: 390px; min-height: 260px; }
   .rate-line { flex-direction: row; align-items: center; }
-  .resource-numbers strong { font-size: 2.7rem; }
+  .resource-numbers { --counter-size: 2.7rem; }
   .objective-icon { display: none; }
   .objective-meter { width: 90px; }
   .version { display: none; }
@@ -245,7 +246,7 @@ dialog dd { margin: 0; }
   .resource-heading svg { width: 17px; height: 17px; }
   .task-badge { display: none; }
   .resource-numbers { gap: .35rem; margin: .7rem 0; }
-  .resource-numbers strong { font-size: 2rem; }
+  .resource-numbers { --counter-size: 2rem; --cap-space: 3rem; }
   .resource-numbers > span { font-size: .75rem; }
   .rate-line { flex-direction: column; gap: .3rem; align-items: flex-start; margin: .6rem 0; }
   .rate-line strong { font-size: .875rem; }

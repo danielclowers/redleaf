@@ -5,6 +5,7 @@ import { available, buildingUnlocked, canAfford, capacities, charterRequirements
 import { AccountView } from './account';
 import { FellowshipView } from './fellowship';
 import { Connection } from './connection';
+import { LiveCounters } from './counters';
 
 const brand = document.createElement('style');
 brand.textContent = brandStyles(`${import.meta.env.BASE_URL}fonts/`);
@@ -12,6 +13,20 @@ document.head.appendChild(brand);
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
 const game = new Connection();
+const counters = new LiveCounters();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let counterFrame: number | undefined;
+let countersMoving = false;
+
+function animateCounters(): void {
+  counterFrame = undefined;
+  const content = document.querySelector<HTMLElement>('#content');
+  if (!countersMoving || document.hidden || content?.hidden || reducedMotion.matches || !game.ownsSession || game.remaining <= 0) return;
+  const state = game.state;
+  if (!state) return;
+  counters.paint(state);
+  counterFrame = requestAnimationFrame(animateCounters);
+}
 let quantity: Quantity = 1;
 let signature = '';
 let story = 'all';
@@ -97,6 +112,7 @@ function render(): void {
     const openDetails = [...content.querySelectorAll<HTMLDetailsElement>('.structure-details[open]')].map(el => el.closest<HTMLElement>('[data-building]')!.dataset.building);
     signature = nextSignature;
     content.innerHTML = state ? settlement(state) : landing();
+    counters.bind(content, state);
     for (const id of openDetails) { const details = content.querySelector<HTMLDetailsElement>(`[data-building="${id}"] details`); if (details) details.open = true; }
     if (focused) content.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -113,18 +129,18 @@ function render(): void {
     for (const button of content.querySelectorAll<HTMLButtonElement>('[data-command="login"], [data-command="dev-login"]')) button.disabled = game.status === 'connecting';
     return;
   }
+  counters.paint(state);
   const caps = capacities(state), production = rates(state, game.snapshot?.workerBonus ?? 0);
+  countersMoving = RESOURCE_IDS.some(id => production[id] > 0 && state.resources[id] < caps[id]) || (state.population < housing(state) && state.resources.food >= RULES.growthFoodGate);
+  if (counterFrame === undefined) animateCounters();
   for (const id of RESOURCE_IDS.filter(id => resourceUnlocked(state, id))) {
     const active = state.gathering === id, full = state.resources[id] >= caps[id] - 1e-6;
     const card = content.querySelector<HTMLElement>(`[data-resource="${id}"]`)!;
     card.classList.toggle('is-active', active);
     card.classList.toggle('is-producing', production[id] > 0 && game.canPlay && !full);
-    content.querySelector(`[data-amount="${id}"]`)!.textContent = number(Math.floor(state.resources[id] * 10) / 10);
     content.querySelector(`[data-cap="${id}"]`)!.textContent = number(caps[id], 0);
     content.querySelector(`[data-rate="${id}"]`)!.textContent = `+${number(production[id], 2)}/s`;
     content.querySelector(`[data-eta="${id}"]`)!.textContent = full ? 'Storage full' : production[id] > 0 && game.canPlay ? `Full in ${duration((caps[id] - state.resources[id]) / production[id])}` : 'Waiting for production';
-    const bar = content.querySelector<HTMLProgressElement>(`[data-resource-progress="${id}"]`)!;
-    bar.max = caps[id]; bar.value = state.resources[id];
     content.querySelector<HTMLElement>(`[data-capped="${id}"]`)!.hidden = !full;
     content.querySelector<HTMLElement>(`[data-task="${id}"]`)!.hidden = !active || full;
     const button = content.querySelector<HTMLButtonElement>(`[data-key="gather-${id}"]`)!;
@@ -139,8 +155,6 @@ function render(): void {
   content.querySelector('.activity-strip')!.classList.toggle('working', Boolean(state.gathering && game.canPlay));
   content.querySelector<HTMLButtonElement>('[data-command="stop"]')!.hidden = !state.gathering;
   content.querySelector<HTMLButtonElement>('[data-command="stop"]')!.disabled = !game.canPlay;
-  content.querySelector('#population')!.textContent = number(Math.floor(state.population * 10) / 10);
-  content.querySelector<HTMLProgressElement>('#population-progress')!.value = state.population;
   content.querySelector('#available')!.textContent = String(available(state));
   const growing = state.population < housing(state) && state.resources.food >= RULES.growthFoodGate;
   content.querySelector('#growth-rate')!.textContent = state.population >= housing(state) ? 'Housing full' : growing ? '+0.09/s' : 'Needs food';

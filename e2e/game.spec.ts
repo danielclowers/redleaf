@@ -49,6 +49,14 @@ test('play the opening, save through refresh, and fence a second browser session
   await expect(page.locator('#connection')).toHaveText('Saved to the server');
   await expect(page.locator('[data-key="gather-food"]')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => Number(await page.locator('[data-amount="food"]').innerText())).toBeGreaterThan(2);
+  // A running task should visibly update between the four-per-second control refreshes.
+  const counterUpdates = await page.locator('[data-amount="food"]').evaluate(el => new Promise<number>(resolve => {
+    const values = new Set([el.textContent]);
+    const observer = new MutationObserver(() => values.add(el.textContent));
+    observer.observe(el, { childList: true, characterData: true, subtree: true });
+    setTimeout(() => { observer.disconnect(); resolve(values.size); }, 700);
+  }));
+  expect(counterUpdates).toBeGreaterThan(6);
   await page.locator('[data-key="gather-food"]').click();
   await expect(page.locator('[data-key="gather-food"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#connection')).toHaveText('Saved to the server');

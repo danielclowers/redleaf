@@ -3,6 +3,7 @@ import type { Action, GameState } from './engine';
 export interface Player { id: string; name: string; admin: boolean }
 export interface Snapshot {
   state: GameState;
+  workerBonus: number;
   revision: number;
   sessionId: string | null;
   sequence: number;

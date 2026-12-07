@@ -40,10 +40,10 @@ export const buildingUnlocked = (s: GameState, id: Building) => !BUILDINGS[id].m
 export const jobUnlocked = (s: GameState, id: Job) => s.buildings[JOBS[id].building] > 0;
 export const resourceUnlocked = (s: GameState, id: Resource) => id === 'food' || id === 'wood' || (id === 'stone' ? hasMilestone(s, 'stone') : s.buildings.library > 0);
 export const capacities = (s: GameState): Amounts => ({ food: 100 + s.buildings.granary * 150, wood: 100 + s.buildings.warehouse * 150, stone: 80 + s.buildings.warehouse * 120, knowledge: 100 + s.buildings.library * 60 });
-export const perWorker = (s: GameState, id: Job) => JOBS[id].baseRate * (1 + s.buildings[JOBS[id].building] * 0.35);
-export function rates(s: GameState): Amounts {
+export const perWorker = (s: GameState, id: Job, workerBonus = 0) => JOBS[id].baseRate * (1 + s.buildings[JOBS[id].building] * 0.35) * (1 + workerBonus);
+export function rates(s: GameState, workerBonus = 0): Amounts {
   const result: Amounts = { food: 0, wood: 0, stone: 0, knowledge: 0 };
-  for (const id of JOB_IDS) result[JOBS[id].resource] += s.workers[id] * perWorker(s, id);
+  for (const id of JOB_IDS) result[JOBS[id].resource] += s.workers[id] * perWorker(s, id, workerBonus);
   if (s.gathering) result[s.gathering] += RULES.personalRate;
   return result;
 }
@@ -63,9 +63,9 @@ export function updateMilestones(s: GameState): void {
 }
 
 /** Mutates the supplied state. Splits analytically at the food threshold, not per tick. */
-export function advance(s: GameState, seconds: number): void {
+export function advance(s: GameState, seconds: number, workerBonus = 0): void {
   if (!Number.isFinite(seconds) || seconds < 0) throw new GameError('Invalid elapsed time.');
-  const production = rates(s);
+  const production = rates(s, workerBonus);
   let growingSeconds = seconds;
   if (s.resources.food < RULES.growthFoodGate) {
     growingSeconds = production.food > 0 ? Math.max(0, seconds - (RULES.growthFoodGate - s.resources.food) / production.food) : 0;

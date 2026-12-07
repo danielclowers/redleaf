@@ -15,7 +15,7 @@ export async function authenticate(request: Request, env: Env): Promise<Player> 
 }
 
 async function lookupSession(token: string, env: Env): Promise<Player> {
-  const row = await env.DB.prepare('SELECT p.id, p.name, p.github_id FROM auth_sessions a JOIN players p ON p.id = a.player_id WHERE a.token_hash = ? AND a.expires_at > ?').bind(await hash(token), Date.now()).first<{ id: string; name: string; github_id: string }>();
+  const row = await env.DB.prepare('SELECT p.id, p.name, p.github_id FROM auth_sessions a JOIN players p ON p.id = a.player_id WHERE a.token_hash = ? AND a.expires_at > ? AND p.disabled_at IS NULL').bind(await hash(token), Date.now()).first<{ id: string; name: string; github_id: string }>();
   if (!row) throw new HttpError(401, 'Your sign-in expired. Sign in again to recover your settlement.', 'UNAUTHENTICATED');
   return { id: row.id, name: row.name, admin: row.github_id === env.ADMIN_GITHUB_ID };
 }
@@ -23,8 +23,9 @@ async function lookupSession(token: string, env: Env): Promise<Player> {
 async function authorizeIdentity(identity: Identity, env: Env): Promise<Player> {
   if (!Number.isSafeInteger(identity.id) || identity.id < 1 || !/^[a-zA-Z0-9-]{1,39}$/.test(identity.login)) throw new HttpError(502, 'GitHub returned an invalid identity.');
   const githubId = String(identity.id);
-  const existing = await env.DB.prepare('SELECT id, name FROM players WHERE github_id = ?').bind(githubId).first<{ id: string; name: string }>();
-  if (existing) return { ...existing, admin: githubId === env.ADMIN_GITHUB_ID };
+  const existing = await env.DB.prepare('SELECT id, name, disabled_at FROM players WHERE github_id = ?').bind(githubId).first<{ id: string; name: string; disabled_at: number | null }>();
+  if (existing?.disabled_at) throw new HttpError(403, 'This account has been suspended. Contact the administrator.');
+  if (existing) return { id: existing.id, name: existing.name, admin: githubId === env.ADMIN_GITHUB_ID };
   const invitation = await env.DB.prepare('SELECT github_login, claimed_by FROM invitations WHERE github_login = ?').bind(identity.login.toLowerCase()).first<{ claimed_by: string | null }>();
   if (githubId !== env.ADMIN_GITHUB_ID && (!invitation || invitation.claimed_by)) throw new HttpError(403, 'Redleaf is invitation-only. Ask the administrator to invite your GitHub username.', 'NOT_INVITED');
   const id = crypto.randomUUID();
@@ -36,6 +37,7 @@ async function authorizeIdentity(identity: Identity, env: Env): Promise<Player> 
     insertPlayer,
     env.DB.prepare('INSERT OR IGNORE INTO saves (player_id, state, last_at, gather_at, updated_at) SELECT id, ?, ?, ?, ? FROM players WHERE github_id = ?').bind(JSON.stringify(initialState()), now, now, now, githubId),
   ];
+  statements.push(env.DB.prepare('INSERT OR IGNORE INTO members(player_id) SELECT id FROM players WHERE github_id = ?').bind(githubId));
   if (githubId !== env.ADMIN_GITHUB_ID) statements.push(env.DB.prepare('UPDATE invitations SET claimed_by = (SELECT id FROM players WHERE github_id = ?) WHERE github_login = ? AND claimed_by IS NULL').bind(githubId, identity.login.toLowerCase()));
   await env.DB.batch(statements);
   const player = await env.DB.prepare('SELECT id, name FROM players WHERE github_id = ?').bind(githubId).first<{ id: string; name: string }>();
@@ -83,7 +85,10 @@ export async function authRoute(request: Request, env: Env): Promise<Response | 
   if (url.pathname === '/auth/development' && request.method === 'POST') {
     if (env.DEV_AUTH !== 'true' || !isLocal(request) || !['localhost', '127.0.0.1'].includes(new URL(env.FRONTEND_URL).hostname)) throw new HttpError(404, 'Not found.');
     if (request.headers.get('Origin') !== new URL(env.FRONTEND_URL).origin) throw new HttpError(403, 'An allowed Origin is required.');
-    const player = await authorizeIdentity({ id: Number(env.ADMIN_GITHUB_ID), login: 'local-settler' }, env);
+    const input = await bodyJson(request);
+    const friend = input.fixture === 'friend';
+    if (friend) await env.DB.prepare('INSERT OR IGNORE INTO invitations(github_login, created_at) VALUES (?, ?)').bind('local-friend', Date.now()).run();
+    const player = await authorizeIdentity({ id: friend ? 987654321 : Number(env.ADMIN_GITHUB_ID), login: friend ? 'local-friend' : 'local-settler' }, env);
     const token = await createSession(player, env);
     return new Response(JSON.stringify({ token }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie(request, 'redleaf_session', token, SESSION_MS / 1000) } });
   }

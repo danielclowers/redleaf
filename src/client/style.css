@@ -318,3 +318,88 @@ dialog dd { margin: 0; }
   footer { flex-direction: column; gap: .4rem; padding: 1rem; font-size: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Fellowship: shared progress alongside independent settlements. */
+.fellowship-nav { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--line)); white-space: nowrap; }
+.fellowship-nav.selected, [data-social=amount][aria-pressed=true] { background: var(--green); border-color: var(--green); color: var(--green-ink); }
+#fellowship { max-width: 1560px; margin: 0 auto; padding: 1.5rem 1.25rem 2rem; }
+.fellowship-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.fellowship-heading h1 { font-size: clamp(1.65rem, 3vw, 2.4rem); margin: .35rem 0; letter-spacing: -.04em; }
+.fellowship-heading p:not(.eyebrow), .social-status { color: var(--muted); }
+.social-status { margin: 1rem 0; font-size: .8rem; }
+.fellowship-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 1rem; align-items: start; }
+.fellowship-grid > .panel, .guild-admin { min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.fellowship-grid .panel-heading { padding: 0 0 1rem; margin: 0 0 1rem; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.bonus-tag { font-size: .75rem; font-weight: 650; color: var(--green); background: color-mix(in srgb, var(--green) 9%, var(--inset)); padding: .35rem .6rem; border-radius: 4px; }
+.project-title { font-size: 1.7rem; letter-spacing: -.035em; margin: .5rem 0; }
+.project-reward { color: var(--green); font-size: .9rem; margin-top: .65rem; }
+.project-resources { display: grid; gap: 1rem; margin: 1.3rem 0; }
+.project-resources > div > div { display: flex; justify-content: space-between; font-size: .9rem; gap: .5rem; margin-bottom: .5rem; }
+.project-resources progress { width: 100%; height: 10px; accent-color: var(--green); }
+.contribution-options { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; }
+.contribution-options label { flex: 1; }
+#fellowship label, #fellowship legend { display: block; font-size: .85rem; color: var(--muted); }
+#fellowship select, #fellowship textarea, #fellowship input:not([type=checkbox]) { font: inherit; border: 1px solid var(--line); border-radius: 5px; background: var(--inset); color: var(--fg); padding: .65rem; width: 100%; margin-top: .45rem; }
+#fellowship textarea { resize: vertical; min-height: 72px; }
+#fellowship :is(select, textarea, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.contribution-options fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: .35rem; }
+.contribution-options legend { margin-bottom: .45rem; }
+#fellowship .reserve-label { display: flex; align-items: center; gap: .5rem; margin: 1rem 0; }
+.reserve-label input { accent-color: var(--green); width: 17px; height: 17px; }
+#donation-preview { min-height: 3rem; color: var(--fg); margin-bottom: .6rem; }
+#contribution-form > p:last-child { margin-top: .65rem; }
+.completed-project { display: flex; justify-content: space-between; gap: .5rem; color: var(--green); font-size: .85rem; border-top: 1px solid var(--line); padding-top: .75rem; margin-top: .75rem; }
+.completed-project span { color: var(--muted); }
+#roster { display: grid; gap: .6rem; margin-top: 1rem; }
+.roster-member { display: flex; text-align: left; gap: .7rem; align-items: center; background: var(--inset); width: 100%; padding: .8rem; }
+.settler-avatar { width: 37px; height: 37px; display: grid; place-items: center; background: var(--raised); color: var(--accent); border: 1px solid var(--line); border-radius: 50%; flex-shrink: 0; }
+.roster-member > span:nth-child(2) { flex: 1; min-width: 0; }
+.roster-member strong { display: block; overflow-wrap: anywhere; font-weight: 600; }
+.roster-member small { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; margin-top: .3rem; }
+.presence { color: var(--muted); font-size: .7rem; font-weight: 500; text-transform: capitalize; }
+.presence::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: .35rem; }
+.presence[data-presence=online] { color: var(--green); }
+.presence[data-presence=away] { color: var(--warn); }
+.guild-messages, .guild-events { list-style: none; margin: 0; padding: 0; }
+.guild-messages { max-height: 330px; overflow: auto; margin-bottom: 1.2rem; overflow-anchor: none; }
+.guild-messages li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.guild-messages li > div { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; }
+.guild-messages p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; margin-top: .3rem; }
+#fellowship time { color: var(--muted); font-size: .75rem; }
+.message-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .6rem; }
+#message-status, #admin-status { margin-top: .5rem; color: var(--accent); }
+.guild-events { max-height: 490px; overflow: auto; }
+.guild-events li { display: flex; align-items: start; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.guild-events li > span { color: var(--accent); }
+.guild-events p { font-size: .85rem; overflow-wrap: anywhere; }
+.guild-events .event-complete { color: var(--green); }
+.guild-admin { margin-top: 1rem; }
+.guild-admin summary { cursor: pointer; font-weight: 600; }
+.guild-admin > p, #invite-form { margin-top: 1rem; }
+.invite-controls { display: flex; gap: .6rem; align-items: center; max-width: 450px; }
+.admin-member { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); font-size: .85rem; }
+.admin-member > div { display: flex; gap: .35rem; }
+#settlement-visit { max-width: 620px; }
+#visit-content h3 { margin: 1.4rem 0 .6rem; }
+.visit-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.visit-stats span { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem; background: var(--inset); border-radius: 4px; font-size: .85rem; }
+#visit-content > p.small { margin-top: 1rem; }
+@media (max-width: 800px) {
+  .fellowship-grid { grid-template-columns: minmax(0, 1fr); }
+  .fellowship-roster { grid-row: 1; }
+  .fellowship-heading { align-items: start; }
+  .fellowship-heading > button { max-width: 110px; }
+  #fellowship { padding: 1rem .75rem; }
+}
+@media (max-width: 430px) {
+  .fellowship-grid > .panel { padding: 1rem; }
+  .roster-member { padding: .65rem; gap: .5rem; }
+  .settler-avatar { width: 30px; height: 30px; }
+  .completed-project, .admin-member { align-items: start; flex-direction: column; }
+  .visit-stats { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .masthead { flex-wrap: wrap; }
+  .header-tools { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: .25rem; }
+  .masthead .brand { margin-bottom: .25rem; }
+}

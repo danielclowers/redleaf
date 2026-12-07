@@ -12,6 +12,19 @@ function stocked(): GameState {
 }
 
 describe('economy', () => {
+  it('applies fellowship rewards to workers while keeping personal work at two per second', () => {
+    const s = initialState(); s.buildings.farm = 2; s.workers.farmer = 1;
+    applyAction(s, { type: 'work', resource: 'food' });
+    const expected = 2 + .65 * 1.7 * 1.15;
+    expect(rates(s, .15).food).toBeCloseTo(expected);
+    const split = structuredClone(s);
+    advance(s, 10, .15);
+    for (let i = 0; i < 40; i++) advance(split, .25, .15);
+    expect(s.resources.food).toBeCloseTo(expected * 10);
+    expect(split.resources.food).toBeCloseTo(s.resources.food);
+    expect(split.population).toBeCloseTo(s.population);
+  });
+
   it('starts, switches, and stops a personal task without repeated clicking', () => {
     const s = initialState();
     for (let i = 0; i < 20; i++) applyAction(s, { type: 'work', resource: 'food' });

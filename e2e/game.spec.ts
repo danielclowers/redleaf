@@ -133,3 +133,84 @@ test('play the opening, save through refresh, and fence a second browser session
   await other.close();
   expect(errors).toEqual([]);
 });
+
+test('two players meet, visit, chat, and contribute safely through a lost reply', async ({ browser }, testInfo) => {
+  test.setTimeout(150000);
+  const ownerContext = await browser.newContext();
+  const friendContext = await browser.newContext();
+  const owner = await ownerContext.newPage(), friend = await friendContext.newPage();
+  const errors: string[] = [];
+  owner.on('pageerror', e => errors.push(e.message)); friend.on('pageerror', e => errors.push(e.message));
+  try {
+    await enter(owner);
+    await expect(owner.locator('#connection')).toHaveText(/Saved to the server|Open in another session/);
+    if (await owner.getByRole('button', { name: 'Play here instead' }).isVisible()) await owner.getByRole('button', { name: 'Play here instead' }).click();
+    await expect(owner.locator('#connection')).toHaveText('Saved to the server');
+    const login = await friendContext.request.post('http://127.0.0.1:8788/auth/development', { headers: { Origin: 'http://127.0.0.1:5174' }, data: { fixture: 'friend' } });
+    expect(login.ok()).toBe(true);
+    await friend.addInitScript(() => sessionStorage.setItem('redleaf:returning', 'true'));
+    await friend.goto('./');
+    await expect(friend.locator('[data-key="gather-wood"]')).toBeVisible();
+    await gatherTo(friend, 'wood', 12);
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    await owner.locator('.fellowship-nav').click();
+    await expect(owner.locator('#roster')).toContainText('local-friend');
+    await expect(owner.locator('#roster')).toContainText('local-settler');
+    await owner.locator('.roster-member').filter({ hasText: 'local-friend' }).click();
+    await expect(owner.locator('#visit-content')).toContainText('READ ONLY');
+    await expect(owner.locator('#visit-content')).toContainText('local-friend');
+    await owner.getByRole('button', { name: 'Close', exact: true }).click();
+    await friend.locator('.fellowship-nav').click();
+    await expect(friend.locator('#project-overview')).toContainText('Common Workshop');
+    await friend.locator('#guild-message').fill('<script>window.badMessage=true</script> Let’s build the workshop!');
+    await friend.getByRole('button', { name: 'Send message', exact: true }).click();
+    await expect(friend.locator('#message-status')).toContainText('Message sent');
+    await expect(owner.locator('#guild-messages')).toContainText('Let’s build the workshop!', { timeout: 20000 });
+    expect(await owner.evaluate(() => 'badMessage' in window)).toBe(false);
+    await owner.locator('#guild-message').fill('A draft survives roster updates.');
+    const friendBefore = await friend.locator('#donation-preview').innerText();
+    expect(friendBefore).toContain('Contribute up to 10 wood');
+    let lost = false, body = '';
+    await friend.route('**/api/fellowship/contribute', async route => {
+      if (!lost) { lost = true; body = route.request().postData()!; await route.fetch(); await route.abort('failed'); }
+      else { expect(route.request().postData()).toBe(body); await route.continue(); }
+    });
+    await friend.locator('[data-social="contribute"]').click();
+    await expect(friend.locator('#connection')).toContainText('Reconnecting');
+    await expect(friend.locator('#notice')).toContainText('Contributed 10 wood');
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    await expect(owner.locator('#project-overview')).toContainText('10 / 200', { timeout: 20000 });
+    await expect(owner.locator('#guild-message')).toHaveValue('A draft survives roster updates.');
+    await expect(owner.locator('#guild-events').getByText('local-friend', { exact: true })).toHaveCount(1);
+    await friend.reload();
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    await friend.locator('.fellowship-nav').click();
+    await expect(friend.locator('#project-overview')).toContainText('10 / 200');
+    await expect(friend.locator('#guild-messages')).toContainText('Let’s build the workshop!');
+
+    // Another gameplay tab can still browse social features without taking over.
+    const observer = await ownerContext.newPage();
+    await enter(observer);
+    await expect(observer.getByRole('button', { name: 'Play here instead' })).toBeVisible();
+    await observer.locator('.fellowship-nav').click();
+    await expect(observer.locator('#roster')).toContainText('local-friend');
+    await expect(observer.locator('[data-social="contribute"]')).toBeDisabled();
+    await observer.close();
+    await owner.screenshot({ path: testInfo.outputPath('fellowship-desktop.png'), fullPage: true, animations: 'disabled' });
+    await owner.setViewportSize({ width: 390, height: 844 });
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await owner.screenshot({ path: testInfo.outputPath('fellowship-mobile.png'), fullPage: true, animations: 'disabled' });
+    await owner.getByRole('button', { name: 'Switch color theme' }).click();
+    await owner.screenshot({ path: testInfo.outputPath('fellowship-light.png'), fullPage: true, animations: 'disabled' });
+
+    // Social errors are local to the fellowship; authoritative saving continues.
+    await owner.route('**/api/fellowship', route => route.abort('failed'));
+    await owner.getByRole('button', { name: 'Back to settlement' }).click();
+    await owner.locator('.fellowship-nav').click();
+    await expect(owner.locator('#social-status')).toContainText('Your settlement saves independently');
+    await owner.getByRole('button', { name: 'Back to settlement' }).click();
+    await owner.waitForResponse(r => r.url().endsWith('/api/sync') && r.status() === 200);
+    await expect(owner.locator('#connection')).toHaveText('Saved to the server');
+    expect(errors).toEqual([]);
+  } finally { await ownerContext.close(); await friendContext.close(); }
+});

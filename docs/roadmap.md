@@ -9,11 +9,20 @@
 
 Local verification, GitHub Actions, Pages publication, OAuth configuration, and production browser/API smoke checks pass. The owner has confirmed live sign-in and gameplay; same-tab refresh recovery passes automated regressions and awaits the owner's live confirmation; follow `deployment.md` for evidence.
 
+## Fellowship — implemented, release verification in progress
+
+- Online/away/last-seen roster and read-only settlement visits.
+- Three sequential cooperative projects, safe resource contributions, and permanent worker bonuses.
+- Persistent messages, contribution history, and an activity feed.
+- Administrator invitations, removal, suspension, and restoration.
+- Independent social polling with gameplay-session fencing and atomic D1 contributions.
+
 ## Later
 
 1. Iron, equipment, combat, regions, and exploration with meaningful resource sinks.
 2. Achievements and Legacies, balanced around a complete repeatable arc.
-3. Profiles, statistics, online status, leaderboards, and one optional shared guild.
-4. Guild projects, permanent shared bonuses, activity feed, and an administrator interface.
+3. Richer statistics and optional leaderboards.
+4. Standing worker pledges and further cooperative goals after playtesting.
+5. Hibernating WebSocket notifications if latency or scale warrants them.
 
 Do not expose placeholders for deferred gameplay.

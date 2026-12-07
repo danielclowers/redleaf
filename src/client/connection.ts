@@ -1,14 +1,15 @@
 import { RULES } from '../game/content';
 import { advance, applyAction, type Action, type GameState } from '../game/engine';
+import type { ContributionIntent, ContributionResponse } from '../game/fellowship';
 import type { Snapshot, SyncRequest, SyncResponse } from '../game/protocol';
 import { TabSession } from './tab-session';
 
 export const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8787' : 'https://redleaf-api.guild-api.workers.dev')).replace(/\/$/, '');
 export type ConnectionStatus = 'signed-out' | 'connecting' | 'confirmed' | 'saving' | 'reconnecting' | 'paused' | 'elsewhere';
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(message: string, public status: number, public code: string, public snapshot?: Snapshot) { super(message); }
 }
-interface Flight { body: SyncRequest; startedAt: number }
+interface Flight { body: SyncRequest; startedAt: number; contribution?: ContributionIntent }
 
 export class Connection extends EventTarget {
   token = '';
@@ -19,6 +20,7 @@ export class Connection extends EventTarget {
   returning = false;
   pending: Action[] = [];
   flight: Flight | null = null;
+  private contribution: ContributionIntent | null = null;
   private baseTime = performance.now();
   private lastContact = 0;
   private nextAttempt = 0;
@@ -32,7 +34,7 @@ export class Connection extends EventTarget {
     super();
     try { this.returning = sessionStorage.getItem('redleaf:returning') === 'true'; } catch { /* Optional UI hint. */ }
     setInterval(() => {
-      if (this.ownsSession && !this.running && performance.now() >= this.nextAttempt && (this.flight || this.pending.length || this.remaining <= 0 || performance.now() - this.lastContact >= RULES.heartbeatMs)) void this.flush();
+      if (this.ownsSession && !this.running && performance.now() >= this.nextAttempt && (this.flight || this.contribution || this.pending.length || this.remaining <= 0 || performance.now() - this.lastContact >= RULES.heartbeatMs)) void this.flush();
       this.emit();
     }, 250);
     window.addEventListener('online', () => { if (this.ownsSession) void this.flush(); });
@@ -48,12 +50,13 @@ export class Connection extends EventTarget {
 
   get sessionId(): string { return this.tab.id; }
   get ownsSession(): boolean { return Boolean(this.token && this.snapshot?.sessionId === this.sessionId); }
-  get canPlay(): boolean { return this.ownsSession && !['elsewhere', 'paused', 'signed-out', 'connecting'].includes(this.status) && this.remaining > 0; }
+  get savingContribution(): boolean { return Boolean(this.contribution || this.flight?.contribution); }
+  get canPlay(): boolean { return !this.savingContribution && this.ownsSession && !['elsewhere', 'paused', 'signed-out', 'connecting'].includes(this.status) && this.remaining > 0; }
   get remaining(): number { return this.snapshot ? Math.max(0, this.snapshot.activeUntil - this.snapshot.serverTime - (performance.now() - this.baseTime)) : 0; }
   get state(): GameState | null {
     if (!this.snapshot) return null;
     const state = structuredClone(this.snapshot.state);
-    if (this.ownsSession) advance(state, Math.max(0, Math.min(performance.now() - this.baseTime, this.snapshot.activeUntil - this.snapshot.serverTime)) / 1000);
+    if (this.ownsSession) advance(state, Math.max(0, Math.min(performance.now() - this.baseTime, this.snapshot.activeUntil - this.snapshot.serverTime)) / 1000, this.snapshot.workerBonus ?? 0);
     for (const action of [...(this.flight?.body.actions ?? []), ...this.pending]) {
       try { applyAction(state, action); } catch { /* Server reconciliation explains any rejected intention. */ }
     }
@@ -74,6 +77,16 @@ export class Connection extends EventTarget {
     const data = await response.json() as { error?: string; code?: string; snapshot?: Snapshot };
     if (!response.ok) throw new ApiError(data.error ?? 'The request could not be completed.', response.status, data.code ?? 'REQUEST_FAILED', data.snapshot);
     return data as T;
+  }
+
+  socialRequest<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(`/api/fellowship${path}`, body); }
+
+  contribute(intent: Omit<ContributionIntent, 'commandId'>): void {
+    if (!this.canPlay) { this.notice('Reconnect and finish saving before contributing.'); return; }
+    this.contribution = { ...intent, commandId: crypto.randomUUID() };
+    this.message = 'Saving your settlement before contributing…';
+    void this.flush();
+    this.emit();
   }
 
   signIn(): void {
@@ -169,11 +182,16 @@ export class Connection extends EventTarget {
     if (this.running || !this.ownsSession || !this.snapshot) return false;
     this.running = true;
     const wasRetry = Boolean(this.flight);
-    if (!this.flight) this.flight = { body: { sessionId: this.sessionId, revision: this.snapshot.revision, sequence: this.snapshot.sequence + 1, actions: this.pending.splice(0, RULES.batchLimit), ...(pause ? { pause: true } : {}) }, startedAt: performance.now() };
+    if (!this.flight) {
+      const contribution = !pause && !this.pending.length ? this.contribution : null;
+      if (contribution) this.contribution = null;
+      this.flight = { body: { sessionId: this.sessionId, revision: this.snapshot.revision, sequence: this.snapshot.sequence + 1, actions: contribution ? [] : this.pending.splice(0, RULES.batchLimit), ...(pause ? { pause: true } : {}) }, startedAt: performance.now(), ...(contribution ? { contribution } : {}) };
+    }
     this.status = 'saving';
     this.emit();
     try {
-      const result = await this.request<SyncResponse>('/api/sync', this.flight.body);
+      const donation = this.flight.contribution;
+      const result = await this.request<SyncResponse | ContributionResponse>(donation ? '/api/fellowship/contribute' : '/api/sync', { ...this.flight.body, ...donation });
       const paused = this.flight.body.pause;
       const started = this.flight.startedAt;
       this.flight = null;
@@ -181,9 +199,16 @@ export class Connection extends EventTarget {
       this.status = paused ? 'paused' : 'confirmed';
       if (result.messages.length) this.message = [...new Set(result.messages)].join(' ');
       else if (wasRetry) this.message = 'Connection restored. Your settlement is up to date.';
+      if (donation) this.dispatchEvent(new Event('fellowship-change'));
       return true;
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'REVISION_CONFLICT' && error.snapshot?.sessionId === this.sessionId) {
+      if (this.flight?.contribution && error instanceof ApiError && error.status >= 400 && error.status < 500 && !['SESSION_REPLACED', 'SEQUENCE_CONFLICT', 'UNAUTHENTICATED'].includes(error.code)) {
+        this.flight = null;
+        if (error.snapshot) this.accept(error.snapshot);
+        this.status = 'confirmed';
+        this.notice(error.message);
+        this.dispatchEvent(new Event('fellowship-change'));
+      } else if (error instanceof ApiError && error.code === 'REVISION_CONFLICT' && error.snapshot?.sessionId === this.sessionId) {
         this.pending = [...(this.flight?.body.actions ?? []), ...this.pending];
         this.flight = null;
         this.accept(error.snapshot);
@@ -199,11 +224,13 @@ export class Connection extends EventTarget {
       this.status = 'elsewhere';
       this.flight = null;
       this.pending = [];
+      this.contribution = null;
     } else if (error instanceof ApiError && error.status === 401) {
       this.token = '';
       this.flight = null;
       this.pending = [];
       this.status = 'signed-out';
+      this.contribution = null;
     } else { this.status = 'reconnecting'; this.nextAttempt = performance.now() + 3000; }
     this.message = this.status === 'elsewhere' ? '' : error instanceof ApiError ? error.message : 'Connection interrupted. Retrying safely; progression pauses when the connection grace expires.';
   }
@@ -211,13 +238,14 @@ export class Connection extends EventTarget {
   async signOut(): Promise<void> {
     if (this.running) { this.notice('A save is in progress. Please try signing out in a moment.'); return; }
     if (this.ownsSession) {
-      if (this.flight && !await this.flush()) return;
+      while (this.flight || this.pending.length || this.contribution) if (!await this.flush()) return;
       if (!await this.flush(true)) return;
     }
     try {
       await this.request('/api/logout', {});
       this.token = '';
       this.snapshot = null;
+      this.contribution = null;
       this.flight = null;
       this.pending = [];
       this.status = 'signed-out';

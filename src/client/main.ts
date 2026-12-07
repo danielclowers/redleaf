@@ -1,6 +1,7 @@
 import './style.css';
 import { BUILDINGS, BUILDING_IDS, CHARTER, JOBS, JOB_IDS, MILESTONES, RESOURCES, RESOURCE_IDS, RULES, type Building, type Job, type Quantity, type Resource } from '../game/content';
 import { available, buildingUnlocked, canAfford, capacities, charterRequirements, cost, employed, hasMilestone, housing, jobUnlocked, maxAffordable, objective, perWorker, rates, resourceUnlocked, type GameState } from '../game/engine';
+import { FellowshipView } from './fellowship';
 import { Connection } from './connection';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
@@ -46,7 +47,7 @@ root.innerHTML = `
   <main id="content"></main>
   <div id="notice" role="status" class="notice" hidden></div>
   <footer><span>Redleaf <span class="muted">/</span> A little clearing. A growing world.</span><span>Progress while connected · No offline gains</span></footer>
-  <dialog id="guide"><div class="dialog-heading"><h2>Field notes</h2><button data-command="close-guide" aria-label="Close field notes">Close</button></div><p>Choose a resource to start working. It keeps accumulating without repeated clicks. Click the active task to stop, or another resource to switch.</p><dl><dt>Your work</dt><dd>You produce ${RULES.personalRate} resources per second in one task at a time. Your work is additional to your settlers’ production. Full storage suspends gains until there is room again.</dd><dt>People</dt><dd>Keep at least 10 food stored to welcome settlers. Cottages provide room; only whole settlers can work. There is no food upkeep.</dd><dt>Production</dt><dd>Build a workshop, then assign workers. More workshops improve every worker in that profession. Reassign freely. Workers continue while you switch personal tasks.</dd><dt>Storage</dt><dd>Production stops at the storage cap. Granaries hold food; warehouses hold wood and stone.</dd><dt>Purchases</dt><dd>Choose 1, 10, 25, or Max. Numbered purchases buy the full quantity; Max buys what you can afford. Worker controls use the same quantity, capped to available people. Buildings complete immediately.</dd><dt>Connection</dt><dd>Actions are confirmed by the server. A connection grace of up to 20 seconds handles interruptions; longer gaps give no progression. Background tabs progress only while they maintain contact.</dd><dt>Your save</dt><dd>Progress and your selected task are saved to the server. Refreshing resumes this tab. If your browser asks, choose Resume settlement to continue. Only one tab or device can play at a time.</dd></dl><p class="muted">The first chapter ends with the settlement charter. You may keep building afterward.</p></dialog>`;
+  <dialog id="guide"><div class="dialog-heading"><h2>Field notes</h2><button data-command="close-guide" aria-label="Close field notes">Close</button></div><p>Choose a resource to start working. It keeps accumulating without repeated clicks. Click the active task to stop, or another resource to switch.</p><dl><dt>Your work</dt><dd>You produce ${RULES.personalRate} resources per second in one task at a time. Your work is additional to your settlers’ production. Full storage suspends gains until there is room again.</dd><dt>People</dt><dd>Keep at least 10 food stored to welcome settlers. Cottages provide room; only whole settlers can work. There is no food upkeep.</dd><dt>Production</dt><dd>Build a workshop, then assign workers. More workshops improve every worker in that profession. Reassign freely. Workers continue while you switch personal tasks.</dd><dt>Storage</dt><dd>Production stops at the storage cap. Granaries hold food; warehouses hold wood and stone.</dd><dt>Purchases</dt><dd>Choose 1, 10, 25, or Max. Numbered purchases buy the full quantity; Max buys what you can afford. Worker controls use the same quantity, capped to available people. Buildings complete immediately.</dd><dt>Connection</dt><dd>Actions are confirmed by the server. A connection grace of up to 20 seconds handles interruptions; longer gaps give no progression. Background tabs progress only while they maintain contact.</dd><dt>Fellowship</dt><dd>Open Fellowship to see other invited players, visit their settlements, leave messages, and contribute to shared projects. Each completed project adds 5% to workers’ production, up to 15%. Your personal task stays at 2/s. Rewards start with your next confirmed production interval. Contributions are final; keep the food reserve enabled to protect population growth.</dd><dt>Your save</dt><dd>Progress and your selected task are saved to the server. Refreshing resumes this tab. If your browser asks, choose Resume settlement to continue. Only one tab or device can play at a time.</dd></dl><p class="muted">The first chapter ends with the settlement charter. You may keep building afterward.</p></dialog>`;
 
 function landing(): string {
   return `<section class="welcome"><div class="welcome-story"><p class="eyebrow">AN INCREMENTAL SETTLEMENT GAME</p><h1>A small beginning.<br>A world to grow.</h1><p>Two settlers arrive beneath a red-leaved oak.<br>Choose your work. Watch a clearing become a home.</p><div class="welcome-resources"><span>${icon('food')} Food <b>+2/s</b></span><span>${icon('wood')} Wood <b>+2/s</b></span><span>${icon('people')} Settlers <b>2</b></span></div><p class="small muted">Start a task. Let it run. Come back with a plan.</p></div><div class="signin"><span class="section-label">YOUR SETTLEMENT</span><h2>${game.returning ? 'Your settlement awaits.' : 'Make a beginning.'}</h2><p>${game.returning ? 'Your progress is saved. Resume with your GitHub account to pick up where you left off.' : 'Sign in with your invited GitHub account to plant your first roots.'}</p><button data-command="login" class="primary wide">${game.returning ? 'Resume settlement' : 'Sign in with GitHub'}</button>${import.meta.env.DEV ? '<button data-command="dev-login" class="wide dev-button">Enter local settlement</button>' : ''}<p class="small muted">Invitation-only · Saved to the server<br>No repeated clicking. No offline gains.</p><button data-command="guide" class="text-button">Read the field notes</button></div></section>`;
@@ -61,7 +62,7 @@ function buildingCards(s: GameState): string {
 }
 
 function workerRows(s: GameState): string {
-  return JOB_IDS.filter(id => jobUnlocked(s, id)).map(id => `<div class="worker-row"><span class="job-icon" style="--resource:var(--${JOBS[id].resource})">${icon(JOBS[id].resource)}</span><div class="worker-profession"><h3>${JOBS[id].name}</h3><span>${number(perWorker(s, id), 2)}/s each</span></div><strong class="assigned mono">${s.workers[id]}</strong><div class="worker-buttons"><button data-command="release" data-id="${id}" data-key="release-${id}" aria-label="Release ${JOBS[id].name.toLowerCase()}">−</button><button data-command="assign" data-id="${id}" data-key="assign-${id}" aria-label="Assign ${JOBS[id].name.toLowerCase()}">+</button></div></div>`).join('');
+  return JOB_IDS.filter(id => jobUnlocked(s, id)).map(id => `<div class="worker-row"><span class="job-icon" style="--resource:var(--${JOBS[id].resource})">${icon(JOBS[id].resource)}</span><div class="worker-profession"><h3>${JOBS[id].name}</h3><span>${number(perWorker(s, id, game.snapshot?.workerBonus ?? 0), 2)}/s each</span></div><strong class="assigned mono">${s.workers[id]}</strong><div class="worker-buttons"><button data-command="release" data-id="${id}" data-key="release-${id}" aria-label="Release ${JOBS[id].name.toLowerCase()}">−</button><button data-command="assign" data-id="${id}" data-key="assign-${id}" aria-label="Assign ${JOBS[id].name.toLowerCase()}">+</button></div></div>`).join('');
 }
 
 function settlement(s: GameState): string {
@@ -79,7 +80,7 @@ function settlement(s: GameState): string {
 
 function render(): void {
   const state = game.token ? game.state : null;
-  const nextSignature = state ? JSON.stringify([state.milestones, state.buildings, state.workers, quantity, story, game.snapshot?.player.name]) : `landing-${game.returning}`;
+  const nextSignature = state ? JSON.stringify([state.milestones, state.buildings, state.workers, game.snapshot?.workerBonus, quantity, story, game.snapshot?.player.name]) : `landing-${game.returning}`;
   const content = document.querySelector<HTMLElement>('#content')!;
   if (signature !== nextSignature) {
     const focused = (document.activeElement as HTMLElement | null)?.dataset.key;
@@ -102,7 +103,7 @@ function render(): void {
     for (const button of content.querySelectorAll<HTMLButtonElement>('[data-command="login"], [data-command="dev-login"]')) button.disabled = game.status === 'connecting';
     return;
   }
-  const caps = capacities(state), production = rates(state);
+  const caps = capacities(state), production = rates(state, game.snapshot?.workerBonus ?? 0);
   for (const id of RESOURCE_IDS.filter(id => resourceUnlocked(state, id))) {
     const active = state.gathering === id, full = state.resources[id] >= caps[id] - 1e-6;
     const card = content.querySelector<HTMLElement>(`[data-resource="${id}"]`)!;
@@ -124,7 +125,7 @@ function render(): void {
     const workerRate = Math.max(0, production[id] - (active ? RULES.personalRate : 0));
     content.querySelector(`[data-source="${id}"]`)!.textContent = `${active ? `You +${RULES.personalRate}/s` : 'You +0/s'} · Settlers +${number(workerRate, 2)}/s`;
   }
-  content.querySelector('#activity-text')!.textContent = !game.canPlay ? 'Progress paused. Reconnect to continue your task.' : state.gathering ? `${RESOURCES[state.gathering].working} ${RESOURCES[state.gathering].name.toLowerCase()}${state.resources[state.gathering] >= caps[state.gathering] ? ' · Waiting for storage' : ` · You contribute +${RULES.personalRate}/s`}` : 'Choose a resource to start working. One click keeps it running.';
+  content.querySelector('#activity-text')!.textContent = game.savingContribution && game.remaining > 0 ? 'Confirming your contribution. Production continues.' : !game.canPlay ? 'Progress paused. Reconnect to continue your task.' : state.gathering ? `${RESOURCES[state.gathering].working} ${RESOURCES[state.gathering].name.toLowerCase()}${state.resources[state.gathering] >= caps[state.gathering] ? ' · Waiting for storage' : ` · You contribute +${RULES.personalRate}/s`}` : 'Choose a resource to start working. One click keeps it running.';
   content.querySelector('.activity-strip')!.classList.toggle('working', Boolean(state.gathering && game.canPlay));
   content.querySelector<HTMLButtonElement>('[data-command="stop"]')!.hidden = !state.gathering;
   content.querySelector<HTMLButtonElement>('[data-command="stop"]')!.disabled = !game.canPlay;
@@ -203,5 +204,6 @@ root.addEventListener('click', event => {
     case 'close-guide': document.querySelector<HTMLDialogElement>('#guide')!.close(); break;
   }
 });
+new FellowshipView(game);
 game.addEventListener('change', render);
 render();

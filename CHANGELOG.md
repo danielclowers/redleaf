@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-07 — Fellowship multiplayer
+
+- Add a private fellowship roster with online/away/last-seen status and read-only settlement visits.
+- Add three shared construction projects with 10/25/Max contributions, a food reserve, permanent worker bonuses, and immutable contribution receipts.
+- Serialize personal saves and contributions; make each debit/project credit/reward atomic and safe under retries and races.
+- Add escaped persistent messages, shared history, and in-game administrator invitations and membership/account controls.
+- Preserve existing saves with an additive migration; retire instant click rewards from the server economy.
+- Freeze bonuses per production interval, keep social requests separate from gameplay saving, and preserve second-device browsing without takeover.
+
 ## 0.1.0 — December 5, 2026
 
 - Added an original settlement economy with gathering, workers, population growth, seven repeatable buildings, storage, and permanent discovery milestones.

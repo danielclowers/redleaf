@@ -2,7 +2,7 @@
 
 Balance lives in `src/game/content.ts`; production and purchase calculations live in `src/game/engine.ts`.
 
-Opening targets: first discovery in about 10 seconds of selected work, a first farm within 30 seconds with direct choices, then autonomous production, housing, storage, stone, and knowledge. Personal work produces 2 units per second in one unlocked resource at a time. Click once to start, click again to stop, or select another resource to switch. Switching grants no immediate resources. Production comes from server-measured connected time and supplements independent workers. The original click action remains rate-limited for compatibility with already-open older clients; the new interface never sends click rewards.
+Opening targets: first discovery in about 10 seconds of selected work, a first farm within 30 seconds with direct choices, then autonomous production, housing, storage, stone, and knowledge. Personal work produces 2 units per second in one unlocked resource at a time. Click once to start, click again to stop, or select another resource to switch. Switching grants no immediate resources. Production comes from server-measured connected time and supplements independent workers. The server rejects retired click-reward actions, so they cannot accelerate the shared economy.
 
 All building costs are rounded up per individual purchase before being summed. Bulk purchase controls buy exactly the selected amount if affordable; Max buys the largest affordable amount within the documented building limit. No refunds or resale in this version. Worker controls cap allocation/release to the available number.
 
@@ -17,7 +17,7 @@ Production is linear in assigned workers and multiplied by the matching producti
 | Stone | 80 | 0.35/s | Quarry |
 | Knowledge | 100 | 0.25/s | Library |
 
-Worker rate is `base × (1 + 0.35 × matching workshop count)`. A workshop is required to assign that profession. Each granary adds 150 food storage. Each warehouse adds 150 wood and 120 stone storage. Each library adds 60 knowledge storage.
+Worker rate is `base × (1 + 0.35 × matching workshop count) × (1 + fellowship bonus)`. Each completed fellowship project adds 0.05 to that bonus, capped at 0.15. Solo progression remains reachable with a zero bonus; personal production stays 2/s. A workshop is required to assign that profession. Each granary adds 150 food storage. Each warehouse adds 150 wood and 120 stone storage. Each library adds 60 knowledge storage.
 
 | Building | First cost | Cost multiplier | Effect |
 | --- | --- | ---: | --- |

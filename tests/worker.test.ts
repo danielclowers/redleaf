@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { convertV4MiniflareOptions, Miniflare, Response as MiniflareResponse } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Snapshot, SyncResponse } from '../src/game/protocol';
@@ -40,8 +40,10 @@ beforeAll(async () => {
     },
   }));
   db = await mf.getD1Database('DB') as unknown as D1Database;
-  const migration = await readFile('migrations/0001_initial.sql', 'utf8');
-  for (const sql of migration.split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(sql).run();
+  for (const file of (await readdir('migrations')).filter(f => f.endsWith('.sql')).sort()) {
+    const migration = await readFile(`migrations/${file}`, 'utf8');
+    for (const sql of migration.split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(sql).run();
+  }
   token = await login();
 });
 afterAll(async () => { await mf?.dispose(); });
@@ -125,13 +127,13 @@ describe('real Worker and D1', () => {
     expect(result.snapshot.state.gathering).toBeNull();
   });
 
-  it('persists gathering and returns an identical receipt for an exact retry', async () => {
+  it('rejects retired click rewards and returns an identical receipt for an exact retry', async () => {
     const s = await acquire();
     const body = input(s, [{ type: 'gather', resource: 'wood', count: 1 }]);
     const first = await (await request('/api/sync', body)).json() as SyncResponse;
     const retry = await (await request('/api/sync', body)).json() as SyncResponse;
     expect(retry).toEqual(first);
-    expect((await state()).state.resources.wood).toBe(s.state.resources.wood + 2);
+    expect((await state()).state.resources.wood).toBe(s.state.resources.wood);
   });
 
   it('commits a simultaneous duplicate only once', async () => {
@@ -140,7 +142,7 @@ describe('real Worker and D1', () => {
     const replies = await Promise.all([request('/api/sync', body), request('/api/sync', body)]);
     expect(replies.map(r => r.status)).toEqual([200, 200]);
     const [a, b] = await Promise.all(replies.map(r => r.json())); expect(a).toEqual(b);
-    expect((await state()).state.resources.food).toBe(s.state.resources.food + 2);
+    expect((await state()).state.resources.food).toBe(s.state.resources.food);
   });
 
   it('allows only one of two conflicting mutations to commit', async () => {
@@ -152,7 +154,7 @@ describe('real Worker and D1', () => {
     expect(replies.map(r => r.status).sort()).toEqual([200, 409]);
     const current = await state();
     expect(current.revision).toBe(s.revision + 1);
-    expect(current.state.resources.food + current.state.resources.wood).toBe(s.state.resources.food + s.state.resources.wood + 2);
+    expect(current.state.resources.food + current.state.resources.wood).toBe(s.state.resources.food + s.state.resources.wood);
   });
 
   it('rejects changed requests that reuse an accepted sequence', async () => {
@@ -201,15 +203,15 @@ describe('real Worker and D1', () => {
     await db.prepare('UPDATE saves SET state = ? WHERE player_id = ?').bind(JSON.stringify(s.state), s.player.id).run();
   });
 
-  it('rate-limits gathering across batches and session takeovers', async () => {
+  it('retires click rewards across batches and session takeovers', async () => {
     const s = await acquire();
     await db.prepare('UPDATE saves SET gather_tokens = 0, gather_at = ? WHERE player_id = ?').bind(Date.now(), s.player.id).run();
     const result = await (await request('/api/sync', input(s, [{ type: 'gather', resource: 'wood', count: 10 }]))).json() as SyncResponse;
-    expect(result.messages.join(' ')).toMatch(/quickly/);
+    expect(result.messages.join(' ')).toMatch(/retired/);
     expect(result.snapshot.state.resources.wood).toBe(s.state.resources.wood);
     const next = await acquire();
     const again = await (await request('/api/sync', input(next, [{ type: 'gather', resource: 'wood', count: 10 }]))).json() as SyncResponse;
-    expect(again.messages.join(' ')).toMatch(/quickly/);
+    expect(again.messages.join(' ')).toMatch(/retired/);
   });
 
   it('rejects malformed, locked, and unaffordable actions without corrupting the save', async () => {

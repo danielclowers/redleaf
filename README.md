@@ -7,7 +7,7 @@ A compact, browser-based incremental settlement game. Forage, build workshops, w
 - API health: <https://redleaf-api.guild-api.workers.dev/health>
 - Deployment and verification status: [docs/deployment.md](docs/deployment.md).
 
-Gameplay requires an invited GitHub account. The frontend and repository are public; the backend protects account access and individual saves. Social guild features, combat, and Legacies are later chapters.
+Gameplay requires an invited GitHub account. The frontend and repository are public; the backend protects account access and individual saves. The Fellowship adds online status, settlement visits, shared construction projects and bonuses, messages, and history. Combat and Legacies are later chapters.
 
 ## Local development
 
@@ -54,7 +54,7 @@ Invite another GitHub account before its first sign-in:
 npm run invite -- github-username
 ```
 
-Use `--local` to modify only the development invitation table. Production invitations require Cloudflare CLI authentication. Invitations are case-insensitive and become bound to an immutable GitHub identity when claimed. Re-running the command does not reissue an already claimed invitation. Full account moderation tools are deferred.
+Use `--local` to modify only the development invitation table. Production invitations require Cloudflare CLI authentication. Invitations are case-insensitive and become bound to an immutable GitHub identity when claimed. Re-running the command does not reissue an already claimed invitation. The administrator can also invite accounts and remove, suspend, or restore members in the Fellowship management panel. Removing an invitation alone does not revoke a registered account.
 
 ## Deployment
 
@@ -81,6 +81,7 @@ Only one active tab/device can progress a settlement. A second session requires 
 - [Game design](docs/game-design.md)
 - [Architecture and transaction protocol](docs/architecture.md)
 - [Balancing and playtest notes](docs/balancing.md)
+- [Fellowship multiplayer and contribution safety](docs/multiplayer.md)
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 - [Accepted project brief](redleaf-project-prompt.txt)

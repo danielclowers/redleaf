@@ -1,3 +1,4 @@
+import { administration, contribute, overview, postMessage, presence, visit } from './fellowship';
 import { authenticate, authRoute, revokeSession } from './auth';
 import { acquire, getSnapshot, sync } from './persistence';
 import { bodyJson, HttpError, json, type Env } from './types';
@@ -24,6 +25,12 @@ export default {
           if (path === '/api/state' && request.method === 'GET') response = json(await getSnapshot(env, player));
           else if (path === '/api/acquire' && request.method === 'POST') response = json(await acquire(env, player, await bodyJson(request)));
           else if (path === '/api/sync' && request.method === 'POST') response = json(await sync(env, player, await bodyJson(request)));
+          else if (path === '/api/fellowship' && request.method === 'GET') response = json(await overview(env, player));
+          else if (path === '/api/fellowship/presence' && request.method === 'POST') response = json(await presence(env, player, await bodyJson(request)));
+          else if (path === '/api/fellowship/contribute' && request.method === 'POST') response = json(await contribute(env, player, await bodyJson(request)));
+          else if (path === '/api/fellowship/messages' && request.method === 'POST') response = json(await postMessage(env, player, await bodyJson(request)));
+          else if (path.startsWith('/api/fellowship/visit/') && request.method === 'GET') response = json(await visit(env, player, path.slice('/api/fellowship/visit/'.length)));
+          else if (path === '/api/fellowship/admin' && ['GET', 'POST'].includes(request.method)) response = json(await administration(env, player, request.method === 'POST' ? await bodyJson(request) : undefined));
           else if (path === '/api/logout' && request.method === 'POST') {
             // Pausing is an explicit sequenced request before logout; revocation never fences a different device.
             await revokeSession(request, env);

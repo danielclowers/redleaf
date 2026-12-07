@@ -63,6 +63,7 @@ test('play the opening, save through refresh, and fence a second browser session
     setTimeout(() => { observer.disconnect(); resolve(values.size); }, 700);
   }));
   expect(counterUpdates).toBeGreaterThan(6);
+  await expect(page.locator('[data-amount="food"]')).toHaveText(/^\d+\.\d$/);
   await page.locator('[data-key="gather-food"]').click();
   await expect(page.locator('[data-key="gather-food"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#connection')).toHaveText('Saved to the server');

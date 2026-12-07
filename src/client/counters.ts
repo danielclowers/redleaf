@@ -1,11 +1,11 @@
 import { RESOURCE_IDS, type Resource } from '../game/content';
 import { capacities, type GameState } from '../game/engine';
 
-const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const population = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const resourceAmount = (value: number) => value >= 10000
-  ? `${amount.format(Math.floor(value / 10) / 100)}k`
-  : amount.format(Math.floor(value * 100) / 100);
+  ? `${amount.format(Math.floor(value / 100) / 10)}k`
+  : amount.format(Math.floor(value * 10) / 10);
 
 /** Paint only live values; controls and expensive building calculations stay in render(). */
 export class LiveCounters {

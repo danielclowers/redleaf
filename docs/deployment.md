@@ -26,6 +26,10 @@ The D1 schema has been applied to the dedicated production database. The Worker 
 
 The owner’s next live check should cover the revised interface, one-click start/stop tasks, and recovery of progress/task selection after refresh. Local gameplay reached a farm and its first assigned worker in about 17 seconds; the updated deterministic path also requires a first farm within 30 simulated seconds.
 
+## Calmer counter precision — December 7, 2026
+
+Resource amounts now show one decimal place, including abbreviated thousands. The existing animation-frame updates still keep storage and population bars smooth; only displayed precision changes. Balances continue to truncate rather than round up, so the display does not promise resources that are not available. The opening-game browser check also verifies one decimal place while retaining its counter-update cadence assertion.
+
 ## Smooth counters — December 7, 2026
 
 Resource counters and storage/population bars now paint on browser animation frames; expensive control/building updates and network cadence remain independent. Cached formatters show hundredths and text scales to the available card width. Values still use bounded client prediction, with immediate spending/reconciliation and no interpolation past the granted production interval. Reduced motion and hidden views disable the animation loop.

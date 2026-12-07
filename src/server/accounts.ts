@@ -39,7 +39,7 @@ export function accountName(value: unknown): { name: string; key: string } {
   return { name, key: name.toLowerCase() };
 }
 function passwordInput(value: unknown, creating = true): string {
-  if (typeof value !== 'string' || value.length < (creating ? 12 : 1) || value.length > 128) throw new HttpError(400, creating ? 'Use a password of 12–128 characters. A few unrelated words work well.' : 'Name or password is incorrect.');
+  if (typeof value !== 'string' || value.length < (creating ? 10 : 1) || value.length > 128) throw new HttpError(400, creating ? 'Use a password of 10–128 characters. A few unrelated words work well.' : 'Name or password is incorrect.');
   return value;
 }
 const codeValue = (value: unknown) => typeof value === 'string' ? value.replace(/[\s-]/g, '').toLowerCase().replace(/^rl/, '') : '';

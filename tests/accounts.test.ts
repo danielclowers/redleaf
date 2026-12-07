@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Snapshot } from '../src/game/protocol';
 
 const ORIGIN = 'http://127.0.0.1:5173';
-const password = 'three quiet maple trees';
+const password = 'Maple!2026'; // Exactly ten characters exercises the minimum in every account flow.
 let mf: Miniflare, db: D1Database, admin = '', adminId = '';
 async function req(path: string, body?: unknown, token = '', origin = ORIGIN): Promise<Response> {
   return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Origin: origin, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
@@ -89,7 +89,7 @@ describe('invite accounts without GitHub', () => {
   it('requires valid codes, rejects weak passwords, and supports expiry and revocation', async () => {
     expect((await req('/auth/register', { name: 'No Code', password, code: 'bad' })).status).toBe(400);
     const invite = await code();
-    expect((await req('/auth/register', { name: 'Short Password', password: 'tiny', code: invite })).status).toBe(400);
+    expect((await req('/auth/register', { name: 'Short Password', password: '123456789', code: invite })).status).toBe(400);
     const listed = await (await req('/api/fellowship/codes', undefined, admin)).json() as { codes: { id: string }[] };
     await req('/api/fellowship/codes', { action: 'revoke', id: listed.codes[0].id }, admin);
     expect((await req('/auth/register', { name: 'Revoked Name', password, code: invite })).status).toBe(400);
@@ -120,7 +120,9 @@ describe('invite accounts without GitHub', () => {
     expect(login.status).toBe(200); const other = (await login.json() as { token: string }).token;
     expect((await state(other)).player.admin).toBe(true);
     expect((await req('/api/account', { name: 'Redleaf Keeper', password: 'replacement strong password', currentPassword: 'incorrect' }, admin)).status).toBe(401);
-    expect((await req('/api/account', { name: 'Redleaf Keeper', password: 'replacement strong password', currentPassword: password }, admin)).status).toBe(200);
+    expect((await req('/api/account', { name: 'Redleaf Keeper', password: '123456789', currentPassword: password }, admin)).status).toBe(400);
+    expect((await req('/api/account', { name: 'Redleaf Keeper', password: 'New!2026ab', currentPassword: password }, admin)).status).toBe(200);
+    expect((await req('/auth/login', { name: 'Redleaf Keeper', password: 'New!2026ab' })).status).toBe(200);
     expect((await req('/api/state', undefined, other)).status).toBe(401);
     expect((await req('/api/state', undefined, admin)).status).toBe(200);
   });
@@ -129,7 +131,7 @@ describe('invite accounts without GitHub', () => {
     const token = await signup('Recover Me'), before = await state(token);
     const save = await db.prepare('SELECT * FROM saves WHERE player_id = ?').bind(before.player.id).first();
     const recovery = await code(before.player.id), stale = await code(before.player.id);
-    const result = await req('/auth/register', { name: 'Recovered Name', password: 'a new recovered password', code: recovery });
+    const result = await req('/auth/register', { name: 'Recovered Name', password: 'New!2026ab', code: recovery });
     expect(result.status).toBe(200); const next = (await result.json() as { token: string }).token;
     expect((await state(next)).player.id).toBe(before.player.id);
     expect(await db.prepare('SELECT * FROM saves WHERE player_id = ?').bind(before.player.id).first()).toEqual(save);

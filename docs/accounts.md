@@ -4,7 +4,7 @@ Players do not need GitHub accounts. The administrator opens **Fellowship → Ma
 
 Invites expire after seven days and can be revoked before use. Each creates exactly one player, credential record, save, and fellowship membership in a single D1 transaction. Only a hash of the 128-bit random code is stored. Competing claims and duplicate names cannot leave orphan players or consume a rejected registration's code. If a registration response is lost, the player can sign in using the name and password they just chose; they should not create a second account.
 
-Names are unique after Unicode NFKC normalization, trimming/collapsing spaces, and lowercasing. Names allow 1–32 visible characters, including Unicode letters, punctuation, spaces, and basic emoji; control and invisible formatting characters are rejected. They are independent of the immutable player ID and confer no administrator privileges. Passwords allow 12–128 characters, including spaces; a passphrase is encouraged.
+Names are unique after Unicode NFKC normalization, trimming/collapsing spaces, and lowercasing. Names allow 1–32 visible characters, including Unicode letters, punctuation, spaces, and basic emoji; control and invisible formatting characters are rejected. They are independent of the immutable player ID and confer no administrator privileges. Passwords allow 10–128 characters, including spaces; a passphrase is encouraged.
 
 ## Existing players
 

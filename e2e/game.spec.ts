@@ -221,7 +221,7 @@ test('invite code registration, direct sign-in, legacy account conversion, and r
   const owner = await ownerContext.newPage(), friend = await friendContext.newPage();
   const errors: string[] = [];
   owner.on('pageerror', error => errors.push(error.message)); friend.on('pageerror', error => errors.push(error.message));
-  const password = 'maples grow beside rivers';
+  const password = 'Maple!2026'; // Registration and account setup must accept exactly ten characters.
   try {
     await enter(owner);
     await expect(owner.locator('#connection')).toHaveText(/Saved to the server|Open in another session/);

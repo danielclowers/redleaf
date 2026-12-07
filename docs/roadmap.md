@@ -19,12 +19,14 @@ Local verification, GitHub Actions, Pages publication, OAuth configuration, and 
 
 64 engine/Worker tests and all three Chromium scenarios pass locally and in GitHub Actions. The migration, Worker, and GitHub Pages build are deployed; public browser/API smoke checks pass. See [deployment.md](deployment.md) and [multiplayer.md](multiplayer.md).
 
-## Invite-code accounts — implemented, release verification in progress
+## Invite-code accounts — implemented and deployed
 
 - One-use invite codes with player-chosen names and passwords; no GitHub authorization required for new players.
 - Existing-account conversion without resetting saves or administrator access.
 - Expiring/revocable codes, targeted recovery, credential fencing, and sign-in throttling.
 - Redleaf first-party authentication popup with optional legacy GitHub ownership recovery.
+
+76 engine/Worker tests and all four browser scenarios pass locally and in CI. The migration, password secret, Worker, and Pages release are deployed; public portal/password-verifier/browser checks pass.
 
 ## Later
 

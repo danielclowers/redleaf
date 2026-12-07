@@ -403,3 +403,15 @@ dialog dd { margin: 0; }
   .header-tools { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: .25rem; }
   .masthead .brand { margin-bottom: .25rem; }
 }
+#account-dialog label { display: block; margin: 1rem 0 .4rem; font-size: .875rem; }
+#account-dialog input { display: block; width: 100%; padding: .7rem; font: inherit; color: var(--fg); background: var(--inset); border: 1px solid var(--line); border-radius: 5px; }
+#account-dialog input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#account-dialog .small { margin: 1rem 0; }
+#account-status, #code-status { color: var(--accent); margin-top: .75rem; }
+#generated-code { padding: 1rem; margin: 1rem 0; border: 1px solid var(--green); border-radius: 5px; background: var(--inset); }
+#invite-code-output { font-family: 'IBM Plex Mono', monospace !important; font-size: .85rem !important; }
+#generated-code button { margin: .65rem 0; }
+#invite-codes { max-height: 320px; overflow: auto; }
+.admin-member small { display: block; color: var(--muted); font-size: .75rem; }
+.admin-member > div { flex-wrap: wrap; }
+@media(max-width:850px){.masthead{flex-wrap:wrap}.header-tools{flex-wrap:wrap}}

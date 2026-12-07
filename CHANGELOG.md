@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — Invite-code accounts
+
+- Add Redleaf name/password registration and sign-in without a GitHub account.
+- Generate, copy, expire, and revoke single-use invite codes from the administrator panel.
+- Convert existing settlements to password accounts without losing progress or administrator rights.
+- Add targeted recovery codes, credential/session fencing, salted and peppered password hashes, and bounded authentication attempts.
+- Keep first-party popup resume and optional legacy GitHub ownership recovery.
+
 ## 2026-12-07 — Fellowship multiplayer
 
 - Add a private fellowship roster with online/away/last-seen status and read-only settlement visits.

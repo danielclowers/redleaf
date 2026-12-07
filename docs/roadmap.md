@@ -19,6 +19,13 @@ Local verification, GitHub Actions, Pages publication, OAuth configuration, and 
 
 64 engine/Worker tests and all three Chromium scenarios pass locally and in GitHub Actions. The migration, Worker, and GitHub Pages build are deployed; public browser/API smoke checks pass. See [deployment.md](deployment.md) and [multiplayer.md](multiplayer.md).
 
+## Invite-code accounts — implemented, release verification in progress
+
+- One-use invite codes with player-chosen names and passwords; no GitHub authorization required for new players.
+- Existing-account conversion without resetting saves or administrator access.
+- Expiring/revocable codes, targeted recovery, credential fencing, and sign-in throttling.
+- Redleaf first-party authentication popup with optional legacy GitHub ownership recovery.
+
 ## Later
 
 1. Iron, equipment, combat, regions, and exploration with meaningful resource sinks.

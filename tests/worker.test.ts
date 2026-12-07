@@ -262,7 +262,7 @@ describe('real Worker and D1', () => {
 
 describe('GitHub identity and invitations', () => {
   async function start() {
-    const response = await request('/auth/session');
+    const response = await request('/auth/github');
     expect(response.status).toBe(302);
     const target = new URL(response.headers.get('Location')!);
     expect(target.origin).toBe('https://github.com');

@@ -19,7 +19,8 @@
     "db:remote": "wrangler d1 migrations apply redleaf --remote",
     "deploy:api": "wrangler deploy --env=''",
     "invite": "node scripts/invite.mjs",
-    "configure:github": "node scripts/configure-github.mjs"
+    "configure:github": "node scripts/configure-github.mjs",
+    "configure:accounts": "node scripts/configure-accounts.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",

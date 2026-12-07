@@ -10,7 +10,7 @@
 | D1 database | `redleaf` / `2c553849-b27e-4256-be44-7492ec1acb53` |
 | Administrator | GitHub ID `119876664` |
 
-The D1 schema has been applied to the dedicated production database. The Worker health endpoint verifies the binding and reports whether both GitHub OAuth secrets are configured. It exposes no credential values or save contents. Workers observability is disabled to avoid unnecessary runtime data collection in this small private game.
+The D1 schema has been applied to the dedicated production database. The Worker health endpoint verifies the binding and reports whether authentication is configured, including a separate password-authentication flag. Legacy GitHub OAuth remains optional for existing-account recovery. It exposes no credential values or save contents. Workers observability is disabled to avoid unnecessary runtime data collection in this small private game.
 
 ## Verification results — December 5, 2026
 
@@ -25,6 +25,12 @@ The D1 schema has been applied to the dedicated production database. The Worker 
 - The live health check now reports `authenticationConfigured: true`, and the production sign-in button opens GitHub successfully. Secret-name verification confirms both required bindings exist. The owner confirmed successful live sign-in and gameplay. A read-only aggregate D1 query also confirmed a progressed save. Same-tab refresh recovery subsequently passed Worker/D1 and Chromium regressions, including the optional cookie path and popup fallback. Owner confirmation of the deployed refresh correction remains pending. Mocked provider tests do not substitute for live authorization.
 
 The owner’s next live check should cover the revised interface, one-click start/stop tasks, and recovery of progress/task selection after refresh. Local gameplay reached a farm and its first assigned worker in about 17 seconds; the updated deterministic path also requires a first farm within 30 simulated seconds.
+
+## Invite-code accounts — December 7, 2026
+
+Migration `0003_invite_accounts.sql` adds reserved normalized names, credentials, single-use invite/recovery codes, and bounded-attempt counters. A production preflight found zero existing case-insensitive name collisions. No settlement save JSON or role identifier is rewritten. Provision `AUTH_PEPPER` once with `npm run configure:accounts`; the script preserves any existing pepper and never prints it or writes it locally. Do not rotate it casually. New players need no OAuth setup.
+
+Local validation passes all 76 engine/Worker/D1 tests and four Chromium scenarios. Coverage includes real invite generation and Redleaf popup registration/login, existing-admin conversion, refresh, preserved supplies through recovery, hashed credentials/codes, parallel claims, revocation/expiry, and role/suspension boundaries. See [accounts.md](accounts.md) for the password work-factor constraint, recovery operations, and legacy compatibility. The migration is applied and Worker version `12435737-eef1-4457-a768-c8b4ce43fa5d` is deployed. Production checks confirm the Redleaf portal, configured password secret, native password verification/rate limiting using a nonexistent account, access restrictions, and rejection of untrusted origins. Pages publication evidence follows after its clean-build workflow.
 
 ## Fellowship release — December 7, 2026
 
@@ -49,7 +55,7 @@ As checked on December 5, 2026, the [Workers Free plan](https://developers.cloud
 3. Apply remote migrations, then deploy a backend compatible with the currently published frontend.
 4. Confirm `/health`, allowed CORS origin, and unauthenticated rejection. Never enable development auth in production.
 5. Push the verified frontend to `main` and follow the GitHub Pages workflow to completion.
-6. Visit the actual Pages URL, sign in as an approved player, gather resources, and verify persistence after refresh/sign-in. Verify rejection of unapproved identities, session takeover, and no long-gap catch-up using disposable accounts/data where possible.
+6. Visit the actual Pages URL, sign in with an approved Redleaf account, gather resources, and verify persistence after refresh/sign-in. Verify rejection of unapproved identities, session takeover, and no long-gap catch-up using disposable accounts/data where possible.
 7. Record any check requiring an account-owner interaction separately from automated tests.
 
 To roll back a frontend-only regression, deploy the previous known-good commit through the Pages workflow. Backend rollback must remain compatible with the current schema; do not blindly reverse migrations or clear player saves.

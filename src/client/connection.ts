@@ -89,12 +89,23 @@ export class Connection extends EventTarget {
     this.emit();
   }
 
-  signIn(): void {
+  accountRequest<T>(body?: unknown): Promise<T> { return this.request<T>('/api/account', body); }
+
+  async saveAccount(body: unknown): Promise<void> {
+    const token = this.token;
+    const result = await this.accountRequest<{ player: Snapshot['player'] }>(body);
+    if (!token || this.token !== token) return;
+    if (this.snapshot) this.snapshot.player = result.player;
+    this.notice('Account saved. You can now sign in with your Redleaf name and password.');
+    this.dispatchEvent(new Event('fellowship-change'));
+  }
+
+  signIn(register = false): void {
     if (this.status === 'connecting') return;
     if (!API_URL) { this.notice('The game API has not been configured for this deployment.'); return; }
-    this.popup = window.open(`${API_URL}/auth/session`, 'redleaf-sign-in', 'popup,width=600,height=730');
+    this.popup = window.open(`${API_URL}/auth/session${register ? '?mode=register' : ''}`, 'redleaf-sign-in', 'popup,width=600,height=730');
     if (!this.popup) this.notice('Allow the sign-in popup to continue.');
-    else this.notice('Complete sign-in in the GitHub window.');
+    else this.notice('Complete sign-in in the Redleaf window.');
   }
 
   async developmentSignIn(): Promise<void> {

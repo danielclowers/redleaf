@@ -17,7 +17,7 @@ async function gatherTo(page: Page, resource: string, target: number) {
 test('landing, keyboard field notes, both themes, and narrow layout', async ({ page }, testInfo) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /small beginning/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in to Redleaf' })).toBeVisible();
   await page.getByRole('button', { name: 'Field notes', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -212,5 +212,106 @@ test('two players meet, visit, chat, and contribute safely through a lost reply'
     await owner.waitForResponse(r => r.url().endsWith('/api/sync') && r.status() === 200);
     await expect(owner.locator('#connection')).toHaveText('Saved to the server');
     expect(errors).toEqual([]);
+  } finally { await ownerContext.close(); await friendContext.close(); }
+});
+
+test('invite code registration, direct sign-in, legacy account conversion, and recovery', async ({ browser }, testInfo) => {
+  test.setTimeout(120000);
+  const ownerContext = await browser.newContext(), friendContext = await browser.newContext();
+  const owner = await ownerContext.newPage(), friend = await friendContext.newPage();
+  const errors: string[] = [];
+  owner.on('pageerror', error => errors.push(error.message)); friend.on('pageerror', error => errors.push(error.message));
+  const password = 'maples grow beside rivers';
+  try {
+    await enter(owner);
+    await expect(owner.locator('#connection')).toHaveText(/Saved to the server|Open in another session/);
+    if (await owner.getByRole('button', { name: 'Play here instead' }).isVisible()) await owner.getByRole('button', { name: 'Play here instead' }).click();
+    await expect(owner.locator('#connection')).toHaveText('Saved to the server');
+    await owner.getByRole('button', { name: 'Account', exact: true }).click();
+    await expect(owner.locator('#account-intro')).toContainText('existing settlement');
+    await owner.locator('#account-name').fill('Keeper Daniel');
+    await owner.locator('#new-password').fill(password);
+    await owner.locator('#confirm-password').fill(password);
+    await owner.getByRole('button', { name: 'Save sign-in details' }).click();
+    await expect(owner.locator('#account-status')).toContainText('permissions are preserved');
+    await owner.locator('#close-account').click();
+    await owner.locator('.fellowship-nav').click();
+    await owner.locator('#guild-admin summary').click();
+    await owner.getByRole('button', { name: 'Generate invite code', exact: true }).click();
+    await expect(owner.locator('#invite-code-output')).toHaveValue(/^RL-/);
+    const invite = await owner.locator('#invite-code-output').inputValue();
+    await friend.goto('./');
+    const popupPromise = friend.waitForEvent('popup');
+    await friend.getByRole('button', { name: 'Use an invite code', exact: true }).click();
+    const popup = await popupPromise;
+    popup.on('pageerror', error => errors.push(error.message));
+    expect(new URL(popup.url()).hostname).toBe('127.0.0.1');
+    await popup.getByLabel('Invite or recovery code', { exact: true }).fill(invite);
+    await popup.getByLabel('Player name', { exact: true }).fill('Cedar Friend');
+    await popup.getByLabel('Choose a password', { exact: true }).fill(password);
+    await popup.getByRole('button', { name: 'Use code & enter Redleaf', exact: true }).click();
+    await expect(friend.locator('[data-key="gather-food"]')).toBeVisible();
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    await gatherTo(friend, 'food', 5);
+    const before = Number(await friend.locator('[data-amount="food"]').innerText());
+    await friend.reload();
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    expect(Number(await friend.locator('[data-amount="food"]').innerText())).toBeGreaterThanOrEqual(before - .1);
+    await friend.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(friend.getByRole('button', { name: 'Sign in to Redleaf', exact: true })).toBeVisible();
+    const signInPromise = friend.waitForEvent('popup');
+    await friend.getByRole('button', { name: 'Sign in to Redleaf', exact: true }).click();
+    const signIn = await signInPromise;
+    await signIn.getByLabel('Player name', { exact: true }).fill('Cedar Friend');
+    await signIn.getByLabel('Password', { exact: true }).fill(password);
+    await signIn.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(friend.locator('[data-key="gather-food"]')).toBeVisible();
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    expect(Number(await friend.locator('[data-amount="food"]').innerText())).toBeGreaterThanOrEqual(before - .1);
+    await owner.locator('#guild-admin summary').click();
+    await owner.locator('#guild-admin summary').click();
+    const member = owner.locator('.admin-member').filter({ hasText: 'Cedar Friend' });
+    await member.getByRole('button', { name: 'Recovery code', exact: true }).click();
+    await expect(owner.locator('#code-status')).toContainText('Recovery code ready');
+    const recovery = await owner.locator('#invite-code-output').inputValue();
+    expect(recovery).not.toBe(invite);
+    await friend.getByRole('button', { name: 'Sign out', exact: true }).click();
+    const recoverPromise = friend.waitForEvent('popup');
+    await friend.getByRole('button', { name: 'Use an invite code', exact: true }).click();
+    const recover = await recoverPromise;
+    await recover.getByLabel('Invite or recovery code', { exact: true }).fill(recovery);
+    await recover.getByLabel('Player name', { exact: true }).fill('Cedar Returned');
+    await recover.getByLabel('Choose a password', { exact: true }).fill('another quiet river password');
+    await recover.getByRole('button', { name: 'Use code & enter Redleaf', exact: true }).click();
+    await expect(friend.locator('[data-key="gather-food"]')).toBeVisible();
+    await expect(friend.locator('#connection')).toHaveText('Saved to the server');
+    expect(Number(await friend.locator('[data-amount="food"]').innerText())).toBeGreaterThanOrEqual(before - .1);
+    await friend.locator('.fellowship-nav').click();
+    await expect(friend.locator('#roster')).toContainText('Cedar Returned');
+    await expect(friend.locator('#roster')).toContainText('Keeper Daniel');
+    await friend.setViewportSize({ width: 390, height: 844 });
+    expect(await friend.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await friend.screenshot({ path: testInfo.outputPath('invite-account-mobile.png'), fullPage: true, animations: 'disabled' });
+    expect(errors).toEqual([]);
+    expect(await friend.evaluate(() => Object.keys(localStorage).every(key => ['redleaf:theme', 'redleaf:quantity'].includes(key)))).toBe(true);
+    // A privileged response arriving after sign-out must not repopulate an invite.
+    let release!: () => void, fetched!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { fetched = resolve; });
+    await owner.route('**/api/fellowship/codes', async route => {
+      const response = await route.fetch(); fetched(); await held;
+      await route.fulfill({ response });
+    });
+    await owner.getByRole('button', { name: 'Generate invite code', exact: true }).click();
+    await started;
+    await expect(owner.locator('#connection')).toHaveText('Saved to the server');
+    await owner.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(owner.getByRole('heading', { name: /small beginning/ })).toBeVisible();
+    const lateResponse = owner.waitForResponse(r => r.url().endsWith('/api/fellowship/codes'));
+    release(); await (await lateResponse).finished();
+    await owner.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(owner.locator('#invite-code-output')).toHaveValue('');
+    await expect(owner.locator('#generated-code')).toBeHidden();
+
   } finally { await ownerContext.close(); await friendContext.close(); }
 });

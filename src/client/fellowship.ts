@@ -43,7 +43,7 @@ export class FellowshipView {
       <section class="panel fellowship-roster"><div class="panel-heading"><h2>Settlements</h2><span id="roster-count" class="small muted"></span></div><p class="small muted">Visit a settlement to see its people, buildings, and production.</p><div id="roster"></div></section>
       <section class="panel fellowship-chat"><div class="panel-heading"><h2>Around the hearth</h2><span class="small muted">Fellowship messages</span></div><ol id="guild-messages" class="guild-messages" aria-label="Fellowship messages"></ol><form id="message-form"><label for="guild-message">Leave a message</label><textarea id="guild-message" maxlength="300" rows="2" placeholder="What shall we work on next?" required></textarea><div class="message-actions"><span class="small muted">300 characters · Plain text</span><button class="primary" type="submit">Send message</button></div><p id="message-status" class="small" role="status"></p></form></section>
       <section class="panel fellowship-activity"><div class="panel-heading"><h2>Shared history</h2></div><ol id="guild-events" class="guild-events"></ol></section></div>
-      <details id="guild-admin" class="panel guild-admin" hidden><summary>Manage invitations and membership</summary><p class="small muted">Remove limits fellowship access. Suspend also blocks sign-in and gameplay. Progress is preserved; Restore reverses either action.</p><form id="invite-form"><label for="invite-name">Invite a GitHub username</label><div class="invite-controls"><input id="invite-name" maxlength="39" pattern="[a-zA-Z0-9-]{1,39}" required autocomplete="off"><button type="submit">Invite</button></div></form><div id="admin-members"></div><p id="admin-status" role="status" class="small"></p></details>
+      <details id="guild-admin" class="panel guild-admin" hidden><summary>Manage invitations and membership</summary><p class="small muted">Remove limits fellowship access. Suspend also blocks sign-in and gameplay. Progress is preserved; Restore reverses either action.</p><div class="invite-controls"><button type="button" data-social="generate-code" class="primary">Generate invite code</button><button type="button" data-social="refresh-codes">Refresh codes</button></div><div id="generated-code" hidden><label for="invite-code-output">Copy this code and send it privately. It is shown only once.</label><input id="invite-code-output" readonly autocomplete="off"><button type="button" data-social="copy-code">Copy code</button><p id="code-expiry" class="small muted"></p></div><p id="code-status" role="status" class="small"></p><div id="invite-codes"></div><div id="admin-members"></div><p id="admin-status" role="status" class="small"></p></details>
       <dialog id="settlement-visit"><div class="dialog-heading"><h2>Settlement visit</h2><button data-social="close-visit">Close</button></div><div id="visit-content"></div></dialog>`;
     document.querySelector('#content')!.insertAdjacentHTML('afterend', this.host.outerHTML);
     this.host = document.querySelector<HTMLElement>('#fellowship')!;
@@ -52,8 +52,7 @@ export class FellowshipView {
     this.host.querySelector('#donate-resource')!.addEventListener('change', event => { this.selected = (event.target as HTMLSelectElement).value as Resource; this.preview(); });
     this.host.querySelector('#food-reserve')!.addEventListener('change', () => this.preview());
     this.host.querySelector('#message-form')!.addEventListener('submit', event => { event.preventDefault(); void this.sendMessage(); });
-    this.host.querySelector('#invite-form')!.addEventListener('submit', event => { event.preventDefault(); void this.admin({ action: 'invite', name: this.host.querySelector<HTMLInputElement>('#invite-name')!.value.trim() }); });
-    this.host.querySelector('#guild-admin')!.addEventListener('toggle', () => { if (this.host.querySelector<HTMLDetailsElement>('#guild-admin')!.open) void this.admin(); });
+    this.host.querySelector('#guild-admin')!.addEventListener('toggle', () => { if (this.host.querySelector<HTMLDetailsElement>('#guild-admin')!.open) { void this.admin(); void this.codes(); } });
     game.addEventListener('change', () => this.tick());
     game.addEventListener('fellowship-change', () => { this.nextPoll = 0; void this.refresh(); });
     document.addEventListener('visibilitychange', () => { this.lastPresence = 0; this.tick(); });
@@ -80,7 +79,8 @@ export class FellowshipView {
         this.projectId = 0; this.adminSignature = '';
         this.el('#contribution-form').hidden = true;
         this.el('#message-status').textContent = ''; this.el('#admin-status').textContent = '';
-        this.el<HTMLInputElement>('#invite-name').value = '';
+        this.el<HTMLInputElement>('#invite-code-output').value = '';
+        this.el('#generated-code').hidden = true; this.el('#invite-codes').replaceChildren();
       }
       this.open(false); this.data = null; this.playerId = ''; this.lastAway = null;
       this.el<HTMLDialogElement>('#settlement-visit').close();
@@ -180,6 +180,11 @@ export class FellowshipView {
       case 'contribute': if (this.current) this.game.contribute({ projectId: this.current.id, resource: this.selected, upTo: this.amount === 'max' ? 1000000 : this.amount, keepFood: this.el<HTMLInputElement>('#food-reserve').checked }); break;
       case 'visit': void this.visit(b.dataset.visit!); break;
       case 'close-visit': this.visitRequest++; this.el<HTMLDialogElement>('#settlement-visit').close(); break;
+      case 'generate-code': void this.codes({ action: 'generate' }); break;
+      case 'refresh-codes': void this.codes(); break;
+      case 'revoke-code': void this.codes({ action: 'revoke', id: b.dataset.code }); break;
+      case 'recover-code': void this.codes({ action: 'recover', playerId: b.dataset.player }); break;
+      case 'copy-code': void navigator.clipboard.writeText(this.el<HTMLInputElement>('#invite-code-output').value).then(() => { this.el('#code-status').textContent = 'Code copied. Share it privately with its recipient.'; }).catch(() => { this.el<HTMLInputElement>('#invite-code-output').select(); this.el('#code-status').textContent = 'Select and copy the code above.'; }); break;
       case 'admin': void this.admin({ action: b.dataset.action, playerId: b.dataset.player }); break;
     }
   }
@@ -219,12 +224,38 @@ export class FellowshipView {
   private async admin(body?: Record<string, unknown>): Promise<void> {
     if (this.adminLoading) return;
     this.adminLoading = true;
+    const token = this.game.token;
     try {
       const data = await this.game.socialRequest<{ members: { id: string; name: string; active: number; disabledAt: number | null }[] }>('/admin', body);
-      const markup = data.members.filter(m => m.id !== this.playerId).map(m => `<div class="admin-member"><span>${esc(m.name)} · ${m.disabledAt ? 'suspended' : m.active ? 'member' : 'removed'}</span><div>${(m.active ? ['remove', 'suspend'] : ['restore']).map(action => `<button data-social="admin" data-action="${action}" data-player="${esc(m.id)}">${action.slice(0, 1).toUpperCase() + action.slice(1)}</button>`).join('')}</div></div>`).join('') || '<p class="muted">Invited settlements will appear here after signing in.</p>';
+      if (!token || this.game.token !== token) return;
+      const markup = data.members.filter(m => m.id !== this.playerId).map(m => `<div class="admin-member"><span>${esc(m.name)} · ${m.disabledAt ? 'suspended' : m.active ? 'member' : 'removed'}</span><div>${(m.active ? ['remove', 'suspend'] : ['restore']).map(action => `<button data-social="admin" data-action="${action}" data-player="${esc(m.id)}">${action.slice(0, 1).toUpperCase() + action.slice(1)}</button>`).join('')}${!m.disabledAt ? `<button data-social="recover-code" data-player="${esc(m.id)}">Recovery code</button>` : ''}</div></div>`).join('') || '<p class="muted">Invited settlements will appear here after signing in.</p>';
       if (markup !== this.adminSignature) { this.el('#admin-members').innerHTML = markup; this.adminSignature = markup; }
-      if (body) { this.el('#admin-status').textContent = body.action === 'invite' ? `Invitation ready for ${body.name}. They can sign in with GitHub.` : 'Membership updated. Progress is preserved.'; await this.refresh(); }
+      if (body) { this.el('#admin-status').textContent = 'Membership updated. Progress is preserved.'; await this.refresh(); }
     } catch (error) { this.el('#admin-status').textContent = error instanceof Error ? error.message : 'Could not update membership.'; }
     finally { this.adminLoading = false; }
+  }
+
+  private codesLoading = false;
+  private async codes(body?: Record<string, unknown>): Promise<void> {
+    if (this.codesLoading) return;
+    this.codesLoading = true;
+    const token = this.game.token;
+    const buttons = this.host.querySelectorAll<HTMLButtonElement>('[data-social="generate-code"], [data-social="recover-code"]');
+    buttons.forEach(b => b.disabled = true);
+    try {
+      const data = await this.game.socialRequest<{ generated?: { code: string; expiresAt: number }; codes: { id: string; targetName: string | null; createdAt: number; expiresAt: number; claimedBy: string | null; revokedAt: number | null }[] }>('/codes', body);
+      if (!token || this.game.token !== token) return;
+      if (data.generated) {
+        this.el('#generated-code').hidden = false;
+        this.el<HTMLInputElement>('#invite-code-output').value = data.generated.code;
+        this.el('#code-expiry').textContent = `Expires ${new Date(data.generated.expiresAt).toLocaleString()}. Single use. Send with the game URL: ${location.origin}${location.pathname}`;
+        this.el('#code-status').textContent = body?.action === 'recover' ? 'Recovery code ready. It restores this settlement and replaces its password; it does not restore removed membership.' : 'Invite ready. The recipient chooses Use an invite code, then a name and password.';
+      } else if (body) this.el('#code-status').textContent = 'Code revoked.';
+      this.el('#invite-codes').innerHTML = data.codes.map(c => {
+        const status = c.claimedBy ? 'Used' : c.revokedAt ? 'Revoked' : c.expiresAt <= Date.now() ? 'Expired' : 'Available';
+        return `<div class="admin-member"><span>${c.targetName ? `Recovery for ${esc(c.targetName)}` : 'Invite'} · ${status}<small> Created ${new Date(c.createdAt).toLocaleString()}</small></span>${status === 'Available' ? `<button data-social="revoke-code" data-code="${esc(c.id)}">Revoke</button>` : ''}</div>`;
+      }).join('') || '<p class="muted small">Generate a code to invite your first friend.</p>';
+    } catch (error) { this.el('#code-status').textContent = `${error instanceof Error ? error.message : 'Could not update codes.'} If creation was interrupted, refresh the list and revoke an unused code before generating another.`; }
+    finally { this.codesLoading = false; buttons.forEach(b => b.disabled = false); }
   }
 }

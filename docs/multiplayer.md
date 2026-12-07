@@ -43,7 +43,7 @@ Ordinary gameplay retains its existing last-request digest format for compatibil
 
 ## Administration and revocation
 
-Only the configured immutable administrator GitHub ID can manage membership. The in-game management panel can invite a GitHub username, remove a member, suspend an account, or restore access. The administrator cannot remove or suspend itself through this API.
+Only the configured immutable administrator GitHub ID can manage membership. The in-game management panel generates one-use invite codes for player-chosen names/passwords, issues recovery codes, removes members, suspends accounts, and restores access. GitHub authorization is not required for new players. See [accounts.md](accounts.md). The administrator cannot remove or suspend itself through this API.
 
 - **Remove:** hides the settlement and prevents fellowship reads, visits, messages, contributions, and future bonus intervals. Solo gameplay and existing progress remain available.
 - **Suspend:** additionally blocks existing bearer sessions, cookie resume, and new sign-ins. Progress remains stored.

@@ -13,7 +13,7 @@
   "env": {
     "development": {
       "name": "redleaf-api-dev",
-      "vars": { "FRONTEND_URL": "http://127.0.0.1:5173/redleaf/", "ADMIN_GITHUB_ID": "119876664", "DEV_AUTH": "true" },
+      "vars": { "FRONTEND_URL": "http://127.0.0.1:5173/redleaf/", "ADMIN_GITHUB_ID": "119876664", "DEV_AUTH": "true", "AUTH_PEPPER": "development-only-pepper-not-for-production-use" },
       "d1_databases": [{ "binding": "DB", "database_name": "redleaf", "database_id": "2c553849-b27e-4256-be44-7492ec1acb53", "migrations_dir": "migrations" }]
     }
   }

@@ -1,3 +1,5 @@
+import { accountPage } from './account-page';
+import { accountName, passwordLogin, register } from './accounts';
 import { initialState } from '../game/engine';
 import type { Player } from '../game/protocol';
 import { bodyJson, hash, HttpError, isLocal, json, randomToken, type Env } from './types';
@@ -31,8 +33,8 @@ async function authorizeIdentity(identity: Identity, env: Env): Promise<Player> 
   const id = crypto.randomUUID();
   const now = Date.now();
   const insertPlayer = githubId === env.ADMIN_GITHUB_ID
-    ? env.DB.prepare('INSERT OR IGNORE INTO players (id, github_id, name, created_at) VALUES (?, ?, ?, ?)').bind(id, githubId, identity.login, now)
-    : env.DB.prepare('INSERT OR IGNORE INTO players (id, github_id, name, created_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM invitations WHERE github_login = ? AND claimed_by IS NULL)').bind(id, githubId, identity.login, now, identity.login.toLowerCase());
+    ? env.DB.prepare('INSERT OR IGNORE INTO players (id, github_id, name, name_key, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, githubId, identity.login, accountName(identity.login).key, now)
+    : env.DB.prepare('INSERT OR IGNORE INTO players (id, github_id, name, name_key, created_at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM invitations WHERE github_login = ? AND claimed_by IS NULL)').bind(id, githubId, identity.login, accountName(identity.login).key, now, identity.login.toLowerCase());
   const statements = [
     insertPlayer,
     env.DB.prepare('INSERT OR IGNORE INTO saves (player_id, state, last_at, gather_at, updated_at) SELECT id, ?, ?, ?, ? FROM players WHERE github_id = ?').bind(JSON.stringify(initialState()), now, now, now, githubId),
@@ -45,13 +47,14 @@ async function authorizeIdentity(identity: Identity, env: Env): Promise<Player> 
   return { ...player, admin: githubId === env.ADMIN_GITHUB_ID };
 }
 
-async function createSession(player: Player, env: Env): Promise<string> {
+async function createSession(player: Player, env: Env, credentialSalt: string | null = null): Promise<string> {
   const token = randomToken();
   const now = Date.now();
-  await env.DB.batch([
+  const results = await env.DB.batch([
     env.DB.prepare('DELETE FROM auth_sessions WHERE player_id = ? AND expires_at <= ?').bind(player.id, now),
-    env.DB.prepare('INSERT INTO auth_sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)').bind(await hash(token), player.id, now + SESSION_MS),
+    env.DB.prepare('INSERT INTO auth_sessions (token_hash, player_id, expires_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM players WHERE id = ? AND disabled_at IS NULL) AND (? IS NULL OR EXISTS (SELECT 1 FROM credentials WHERE player_id = ? AND salt = ?))').bind(await hash(token), player.id, now + SESSION_MS, player.id, credentialSalt, player.id, credentialSalt),
   ]);
+  if (results[1].meta.changes !== 1) throw new HttpError(401, 'Account details changed. Please sign in again.');
   return token;
 }
 
@@ -71,6 +74,13 @@ function popup(request: Request, env: Env, token?: string, error?: string): Resp
 
 export async function authRoute(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
+  if (['/auth/register', '/auth/login'].includes(url.pathname) && request.method === 'POST') {
+    if (![new URL(env.FRONTEND_URL).origin, url.origin].includes(request.headers.get('Origin') ?? '')) throw new HttpError(403, 'An allowed Origin is required.');
+    const body = await bodyJson(request);
+    const player = url.pathname === '/auth/register' ? await register(request, env, body) : await passwordLogin(request, env, body);
+    const token = await createSession(player, env, player.credentialSalt);
+    return new Response(JSON.stringify({ token }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie(request, 'redleaf_session', token, SESSION_MS / 1000) } });
+  }
   if (url.pathname === '/auth/resume' && request.method === 'POST') {
     if (request.headers.get('Origin') !== new URL(env.FRONTEND_URL).origin) throw new HttpError(403, 'An allowed Origin is required.');
     await bodyJson(request);
@@ -93,6 +103,16 @@ export async function authRoute(request: Request, env: Env): Promise<Response | 
     return new Response(JSON.stringify({ token }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Set-Cookie': cookie(request, 'redleaf_session', token, SESSION_MS / 1000) } });
   }
   if (url.pathname === '/auth/session' && request.method === 'GET') {
+    if (url.searchParams.get('mode') !== 'register') {
+      const current = cookieValue(request, 'redleaf_session');
+      if (current) {
+        try { await lookupSession(current, env); return popup(request, env, current); }
+        catch (error) { if (!(error instanceof HttpError) || error.status !== 401) throw error; }
+      }
+    }
+    return accountPage(request, env);
+  }
+  if (url.pathname === '/auth/github' && request.method === 'GET') {
     const current = cookieValue(request, 'redleaf_session');
     if (current) {
       try { await lookupSession(current, env); return popup(request, env, current); } catch (error) { if (!(error instanceof HttpError) || error.status !== 401) throw error; }

@@ -7,7 +7,7 @@ A compact, browser-based incremental settlement game. Forage, build workshops, w
 - API health: <https://redleaf-api.guild-api.workers.dev/health>
 - Deployment and verification status: [docs/deployment.md](docs/deployment.md).
 
-Gameplay requires an invited GitHub account. The frontend and repository are public; the backend protects account access and individual saves. The Fellowship adds online status, settlement visits, shared construction projects and bonuses, messages, and history. Combat and Legacies are later chapters.
+Players register with a one-use invite code and choose their own name and password; no GitHub account is needed. The frontend and repository are public; the backend protects account access and individual saves. The Fellowship adds online status, settlement visits, shared construction projects and bonuses, messages, and history. Combat and Legacies are later chapters.
 
 ## Local development
 
@@ -32,29 +32,21 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit/integration suite runs the pure engine and the compiled production Worker against disposable Miniflare D1 storage. OAuth provider responses are mocked in integration tests; no live accounts are created. Browser tests start their own Vite/Worker servers on ports 5174/8788 and exercise the real interface with the development identity. Their separate `.wrangler/e2e/` database is recreated for each run; personal local development saves and production saves are never used for tests.
+The unit/integration suite runs the pure engine and the compiled production Worker against disposable Miniflare D1 storage. OAuth provider responses are mocked in integration tests; no live accounts are created. Browser tests start their own Vite/Worker servers on ports 5174/8788 and exercise the real interface with development identities and invite-code accounts. Their separate `.wrangler/e2e/` database is recreated for each run; personal local development saves and production saves are never used for tests.
 
 Browser test artifacts and failure traces are written to ignored `test-results/`. CI installs Chromium and Linux browser dependencies automatically. The local Worker and tests need permission to bind loopback ports.
 
-## Authentication setup
+## Accounts and invitations
 
-The first administrator is GitHub user ID `119876664` (`danielclowers`), configured server-side in `wrangler.jsonc`.
+Open **Fellowship → Manage invitations and membership → Generate invite code**. Send the code privately with the game URL. The recipient selects **Use an invite code** and chooses an unused name and password. Codes are single-use, expire in seven days, and can be revoked.
 
-1. Register a [GitHub OAuth application](https://github.com/settings/applications/new) named Redleaf.
-2. Set homepage URL to `https://danielclowers.github.io/redleaf/`.
-3. Set callback URL to `https://redleaf-api.guild-api.workers.dev/auth/callback`.
-4. Copy the **Client ID** from the OAuth application's settings page and use **Generate a new client secret** to obtain its matching secret. Run `npm run configure:github` in your own interactive terminal. The script prompts for those two values and sends them directly to Cloudflare secret storage with disk logging disabled. The secret input is hidden. Do not paste credentials into chat or commit them.
-5. Check the API health endpoint reports `authenticationConfigured: true`, then sign in from the game.
+Existing players should open **Account** while signed in to add a password to their current settlement. This preserves progress and administrator access. Afterward, sign in directly to Redleaf. The popup retains an optional legacy GitHub sign-in link for proving ownership of an existing settlement when its old session has expired.
 
-The app requests GitHub identity with no repository scope. It verifies state and PKCE. Sessions use a Secure, HttpOnly cookie on the Worker origin and an in-memory bearer token in the frontend. Refreshing automatically resumes when the browser permits the cross-site cookie. Otherwise, choose Resume settlement to reopen the top-level popup; an existing Worker session can resume without another GitHub authorization. A nonsecret tab identifier and returning-player hint in sessionStorage preserve same-tab recovery. Credentials and game progress are never stored in localStorage or sessionStorage. Sign-out revokes the current authentication token and pauses this tab's active gameplay session.
+The administrator can issue a one-use, 24-hour recovery code beside a player, or remove, suspend, and restore membership. Recovery changes credentials without resetting progress or bypassing suspension. Cloudflare operators can generate a normal code with `npm run invite` or recover the administrator with `npm run invite -- --recover-admin` in their own terminal.
 
-Invite another GitHub account before its first sign-in:
+For a new deployment, run `npm run configure:accounts` to provision the server-only password pepper. It generates the value without printing it or writing it locally and preserves an existing secret. No additional user-provided credential or OAuth app is needed for password accounts. See [account security and operations](docs/accounts.md) before rotating secrets.
 
-```sh
-npm run invite -- github-username
-```
-
-Use `--local` to modify only the development invitation table. Production invitations require Cloudflare CLI authentication. Invitations are case-insensitive and become bound to an immutable GitHub identity when claimed. Re-running the command does not reissue an already claimed invitation. The administrator can also invite accounts and remove, suspend, or restore members in the Fellowship management panel. Removing an invitation alone does not revoke a registered account.
+The initial administrator remains the existing immutable player associated with provider ID `119876664`, configured in `wrangler.jsonc`. Chosen names never grant privileges. Existing legacy OAuth settings are retained for compatibility; `npm run configure:github` is optional for legacy account recovery and unnecessary for new players.
 
 ## Deployment
 
@@ -81,6 +73,7 @@ Only one active tab/device can progress a settlement. A second session requires 
 - [Game design](docs/game-design.md)
 - [Architecture and transaction protocol](docs/architecture.md)
 - [Balancing and playtest notes](docs/balancing.md)
+- [Accounts, invite codes, and recovery](docs/accounts.md)
 - [Fellowship multiplayer and contribution safety](docs/multiplayer.md)
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)

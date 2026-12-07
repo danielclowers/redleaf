@@ -7,11 +7,17 @@ async function enter(page: Page) {
 }
 async function gatherTo(page: Page, resource: string, target: number) {
   const amount = () => page.locator(`[data-amount="${resource}"]`).innerText().then(text => Number(text.replaceAll(',', '')));
-  if (await amount() >= target) return;
   const task = page.locator(`[data-key="gather-${resource}"]`);
-  if (await task.getAttribute('aria-pressed') !== 'true') await task.click();
-  await expect.poll(amount, { timeout: 45000 }).toBeGreaterThanOrEqual(target);
-  if (await task.getAttribute('aria-pressed') === 'true') await task.click();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await expect(page.locator('#connection')).toHaveText('Saved to the server');
+    if (await amount() >= target) return;
+    if (await task.getAttribute('aria-pressed') !== 'true') await task.click();
+    await expect.poll(amount, { timeout: 45000 }).toBeGreaterThanOrEqual(target);
+    if (await task.getAttribute('aria-pressed') === 'true') await task.click();
+    // A prediction may cross the target just before the authoritative stop balance.
+    await expect(page.locator('#connection')).toHaveText('Saved to the server');
+  }
+  expect(await amount()).toBeGreaterThanOrEqual(target);
 }
 
 test('landing, keyboard field notes, both themes, and narrow layout', async ({ page }, testInfo) => {

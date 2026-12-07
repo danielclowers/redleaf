@@ -24,6 +24,8 @@ test('landing, keyboard field notes, both themes, and narrow layout', async ({ p
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await page.getByRole('button', { name: 'Switch color theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: testInfo.outputPath('landing-light-desktop.png'), fullPage: true, animations: 'disabled' });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: 'Switch color theme' }).click();
@@ -241,11 +243,19 @@ test('invite code registration, direct sign-in, legacy account conversion, and r
     await expect(owner.locator('#invite-code-output')).toHaveValue(/^RL-/);
     const invite = await owner.locator('#invite-code-output').inputValue();
     await friend.goto('./');
+    await friend.getByRole('button', { name: 'Switch color theme' }).click();
     const popupPromise = friend.waitForEvent('popup');
     await friend.getByRole('button', { name: 'Use an invite code', exact: true }).click();
     const popup = await popupPromise;
     popup.on('pageerror', error => errors.push(error.message));
     expect(new URL(popup.url()).hostname).toBe('127.0.0.1');
+    await expect(popup.locator('html')).toHaveAttribute('data-theme', 'light');
+    await popup.getByRole('button', { name: 'Switch color theme' }).click();
+    await expect(popup.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await popup.evaluate(() => document.fonts.ready);
+    await popup.screenshot({ path: testInfo.outputPath('registration-dark.png'), fullPage: true, animations: 'disabled' });
+    await popup.getByRole('button', { name: 'Switch color theme' }).click();
+    await popup.screenshot({ path: testInfo.outputPath('registration-light.png'), fullPage: true, animations: 'disabled' });
     await popup.getByLabel('Invite or recovery code', { exact: true }).fill(invite);
     await popup.getByLabel('Player name', { exact: true }).fill('Cedar Friend');
     await popup.getByLabel('Choose a password', { exact: true }).fill(password);

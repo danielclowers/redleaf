@@ -1,3 +1,4 @@
+import { brandStyles } from '../brand';
 import { accountPage } from './account-page';
 import { accountName, passwordLogin, register } from './accounts';
 import { initialState } from '../game/engine';
@@ -64,12 +65,12 @@ function popup(request: Request, env: Env, token?: string, error?: string): Resp
   const origin = JSON.stringify(new URL(env.FRONTEND_URL).origin);
   const headers = new Headers({
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'`,
+    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src ${new URL(env.FRONTEND_URL).origin}; frame-ancestors 'none'; base-uri 'none'`,
     'X-Content-Type-Options': 'nosniff',
   });
   if (token) headers.append('Set-Cookie', cookie(request, 'redleaf_session', token, SESSION_MS / 1000));
   headers.append('Set-Cookie', cookie(request, 'redleaf_oauth', '', 0));
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Redleaf · Sign in</title><style nonce="${nonce}">body{background:#161b18;color:#e3e9e1;font:16px system-ui;padding:3rem;max-width:36rem;margin:auto}h1{color:#cb7565}</style><h1>Redleaf</h1><p id="status"></p><script nonce="${nonce}">const message=${payload};document.querySelector('#status').textContent=message.error||'Signed in. You can return to your settlement.';if(window.opener){window.opener.postMessage(message,${origin});if(!message.error)setTimeout(()=>window.close(),250)}</script></html>`, { headers });
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Redleaf · Sign in</title><style nonce="${nonce}">${brandStyles(new URL('fonts/', env.FRONTEND_URL).href)}body{background:var(--bg);color:var(--fg);font:16px var(--font-body);padding:3rem;max-width:36rem;margin:auto;border-top:3px solid var(--brand)}h1{font-family:var(--font-heading);color:var(--accent)}</style><h1>Redleaf</h1><p id="status"></p><script nonce="${nonce}">const message=${payload};document.querySelector('#status').textContent=message.error||'Signed in. You can return to your settlement.';if(window.opener){window.opener.postMessage(message,${origin});if(!message.error)setTimeout(()=>window.close(),250)}</script></html>`, { headers });
 }
 
 export async function authRoute(request: Request, env: Env): Promise<Response | null> {

@@ -1,9 +1,14 @@
 import './style.css';
+import { brandStyles } from '../brand';
 import { BUILDINGS, BUILDING_IDS, CHARTER, JOBS, JOB_IDS, MILESTONES, RESOURCES, RESOURCE_IDS, RULES, type Building, type Job, type Quantity, type Resource } from '../game/content';
 import { available, buildingUnlocked, canAfford, capacities, charterRequirements, cost, employed, hasMilestone, housing, jobUnlocked, maxAffordable, objective, perWorker, rates, resourceUnlocked, type GameState } from '../game/engine';
 import { AccountView } from './account';
 import { FellowshipView } from './fellowship';
 import { Connection } from './connection';
+
+const brand = document.createElement('style');
+brand.textContent = brandStyles(`${import.meta.env.BASE_URL}fonts/`);
+document.head.appendChild(brand);
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
 const game = new Connection();
@@ -16,7 +21,11 @@ try {
   const saved = localStorage.getItem('redleaf:quantity');
   if (saved && ['1', '10', '25', 'max'].includes(saved)) quantity = saved === 'max' ? 'max' : Number(saved) as Quantity;
 } catch { /* Preferences are optional. */ }
-document.documentElement.dataset.theme = theme;
+function applyTheme(): void {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+}
+applyTheme();
 const escape = (s: unknown) => String(s).replace(/[&<>"']/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x]!);
 const number = (n: number, digits = 1) => n >= 10000 ? `${(n / 1000).toFixed(1)}k` : n.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 const duration = (seconds: number) => seconds < 60 ? `${Math.max(1, Math.ceil(seconds))}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m ${Math.ceil(seconds % 60)}s` : `${Math.floor(seconds / 3600)}h ${Math.ceil(seconds % 3600 / 60)}m`;
@@ -51,7 +60,7 @@ root.innerHTML = `
   <dialog id="guide"><div class="dialog-heading"><h2>Field notes</h2><button data-command="close-guide" aria-label="Close field notes">Close</button></div><p>Choose a resource to start working. It keeps accumulating without repeated clicks. Click the active task to stop, or another resource to switch.</p><dl><dt>Your work</dt><dd>You produce ${RULES.personalRate} resources per second in one task at a time. Your work is additional to your settlers’ production. Full storage suspends gains until there is room again.</dd><dt>People</dt><dd>Keep at least 10 food stored to welcome settlers. Cottages provide room; only whole settlers can work. There is no food upkeep.</dd><dt>Production</dt><dd>Build a workshop, then assign workers. More workshops improve every worker in that profession. Reassign freely. Workers continue while you switch personal tasks.</dd><dt>Storage</dt><dd>Production stops at the storage cap. Granaries hold food; warehouses hold wood and stone.</dd><dt>Purchases</dt><dd>Choose 1, 10, 25, or Max. Numbered purchases buy the full quantity; Max buys what you can afford. Worker controls use the same quantity, capped to available people. Buildings complete immediately.</dd><dt>Connection</dt><dd>Actions are confirmed by the server. A connection grace of up to 20 seconds handles interruptions; longer gaps give no progression. Background tabs progress only while they maintain contact.</dd><dt>Fellowship</dt><dd>Open Fellowship to see other invited players, visit their settlements, leave messages, and contribute to shared projects. Each completed project adds 5% to workers’ production, up to 15%. Your personal task stays at 2/s. Rewards start with your next confirmed production interval. Contributions are final; keep the food reserve enabled to protect population growth.</dd><dt>Your save</dt><dd>Progress and your selected task are saved to the server. Refreshing resumes this tab. If your browser asks, choose Resume settlement to continue. Only one tab or device can play at a time.</dd></dl><p class="muted">The first chapter ends with the settlement charter. You may keep building afterward.</p></dialog>`;
 
 function landing(): string {
-  return `<section class="welcome"><div class="welcome-story"><p class="eyebrow">AN INCREMENTAL SETTLEMENT GAME</p><h1>A small beginning.<br>A world to grow.</h1><p>Two settlers arrive beneath a red-leaved oak.<br>Choose your work. Watch a clearing become a home.</p><div class="welcome-resources"><span>${icon('food')} Food <b>+2/s</b></span><span>${icon('wood')} Wood <b>+2/s</b></span><span>${icon('people')} Settlers <b>2</b></span></div><p class="small muted">Start a task. Let it run. Come back with a plan.</p></div><div class="signin"><span class="section-label">YOUR SETTLEMENT</span><h2>${game.returning ? 'Your settlement awaits.' : 'Make a beginning.'}</h2><p>${game.returning ? 'Your progress is saved. Sign in with your Redleaf name and password to pick up where you left off.' : 'Have an invite code? Choose your own name and start a settlement. No external account needed.'}</p><button data-command="login" class="primary wide">${game.returning ? 'Resume settlement' : 'Sign in to Redleaf'}</button><button data-command="join" class="wide">Use an invite code</button>${import.meta.env.DEV ? '<button data-command="dev-login" class="wide dev-button">Enter local settlement</button>' : ''}<p class="small muted">Invitation-only · Saved to the server<br>No repeated clicking. No offline gains.</p><button data-command="guide" class="text-button">Read the field notes</button></div></section>`;
+  return `<section class="welcome"><div class="welcome-story"><p class="eyebrow">AN INCREMENTAL SETTLEMENT GAME</p><h1>A small beginning.<br><span>A world to grow.</span></h1><p>Two settlers arrive beneath a red-leaved oak.<br>Choose your work. Watch a clearing become a home.</p><div class="welcome-resources"><span>${icon('food')} Food <b>+2/s</b></span><span>${icon('wood')} Wood <b>+2/s</b></span><span>${icon('people')} Settlers <b>2</b></span></div><p class="small muted">Start a task. Let it run. Come back with a plan.</p></div><div class="signin"><span class="section-label">YOUR SETTLEMENT</span><h2>${game.returning ? 'Your settlement awaits.' : 'Make a beginning.'}</h2><p>${game.returning ? 'Your progress is saved. Sign in with your Redleaf name and password to pick up where you left off.' : 'Have an invite code? Choose your own name and start a settlement. No external account needed.'}</p><button data-command="login" class="primary wide">${game.returning ? 'Resume settlement' : 'Sign in to Redleaf'}</button><button data-command="join" class="wide">Use an invite code</button>${import.meta.env.DEV ? '<button data-command="dev-login" class="wide dev-button">Enter local settlement</button>' : ''}<p class="small muted">Invitation-only · Saved to the server<br>No repeated clicking. No offline gains.</p><button data-command="guide" class="text-button">Read the field notes</button></div></section>`;
 }
 
 function resourceCards(s: GameState): string {
@@ -201,7 +210,7 @@ root.addEventListener('click', event => {
     case 'charter': game.enqueue({ type: 'charter' }); break;
     case 'quantity': quantity = id === 'max' ? 'max' : Number(id) as Quantity; try { localStorage.setItem('redleaf:quantity', String(quantity)); } catch {} render(); break;
     case 'story': story = id === 'unlocks' ? 'unlocks' : 'all'; render(); break;
-    case 'theme': theme = theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = theme; button.textContent = `${theme === 'dark' ? 'Light' : 'Dark'} theme`; try { localStorage.setItem('redleaf:theme', theme); } catch {} break;
+    case 'theme': theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(); button.textContent = `${theme === 'dark' ? 'Light' : 'Dark'} theme`; try { localStorage.setItem('redleaf:theme', theme); } catch {} break;
     case 'guide': document.querySelector<HTMLDialogElement>('#guide')!.showModal(); break;
     case 'close-guide': document.querySelector<HTMLDialogElement>('#guide')!.close(); break;
   }

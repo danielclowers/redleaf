@@ -103,7 +103,9 @@ export class Connection extends EventTarget {
   signIn(register = false): void {
     if (this.status === 'connecting') return;
     if (!API_URL) { this.notice('The game API has not been configured for this deployment.'); return; }
-    this.popup = window.open(`${API_URL}/auth/session${register ? '?mode=register' : ''}`, 'redleaf-sign-in', 'popup,width=600,height=730');
+    const params = new URLSearchParams({ theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark' });
+    if (register) params.set('mode', 'register');
+    this.popup = window.open(`${API_URL}/auth/session?${params}`, 'redleaf-sign-in', 'popup,width=600,height=730');
     if (!this.popup) this.notice('Allow the sign-in popup to continue.');
     else this.notice('Complete sign-in in the Redleaf window.');
   }

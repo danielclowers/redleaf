@@ -26,6 +26,12 @@ The D1 schema has been applied to the dedicated production database. The Worker 
 
 The owner’s next live check should cover the revised interface, one-click start/stop tasks, and recovery of progress/task selection after refresh. Local gameplay reached a farm and its first assigned worker in about 17 seconds; the updated deterministic path also requires a first farm within 30 simulated seconds.
 
+## Stable scroll after gameplay actions — December 7, 2026
+
+Settlement redraws now restore keyboard focus only after all dynamic panel values and control states are filled. Previously, restoring focus against the incomplete layout caused browser scroll anchoring to move the page as the panels finished rendering, especially on narrow screens. Existing focus and expanded building details remain preserved.
+
+Local type checking and the production build passed. An isolated browser fixture reproduced the original jump, then verified zero scroll movement and preserved focus for building, assigning/releasing workers, and changing quantity at widths 390, 768, 1024, 1280, and 1440 px with a 600 px viewport height. The opening-game browser scenario now checks stable horizontal and vertical scroll through construction and assignment at 1024 × 600, including server confirmation and retained assignment-button focus.
+
 ## Calmer counter precision — December 7, 2026
 
 Resource amounts now show one decimal place, including abbreviated thousands. The existing animation-frame updates still keep storage and population bars smooth; only displayed precision changes. Balances continue to truncate rather than round up, so the display does not promise resources that are not available. The opening-game browser check also verifies one decimal place while retaining its counter-update cadence assertion.

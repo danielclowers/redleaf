@@ -107,14 +107,14 @@ function render(): void {
   const state = game.token ? game.state : null;
   const nextSignature = state ? JSON.stringify([state.milestones, state.buildings, state.workers, game.snapshot?.workerBonus, quantity, story, game.snapshot?.player.name]) : `landing-${game.returning}`;
   const content = document.querySelector<HTMLElement>('#content')!;
+  let focused: string | undefined;
   if (signature !== nextSignature) {
-    const focused = (document.activeElement as HTMLElement | null)?.dataset.key;
+    focused = (document.activeElement as HTMLElement | null)?.dataset.key;
     const openDetails = [...content.querySelectorAll<HTMLDetailsElement>('.structure-details[open]')].map(el => el.closest<HTMLElement>('[data-building]')!.dataset.building);
     signature = nextSignature;
     content.innerHTML = state ? settlement(state) : landing();
     counters.bind(content, state);
     for (const id of openDetails) { const details = content.querySelector<HTMLDetailsElement>(`[data-building="${id}"] details`); if (details) details.open = true; }
-    if (focused) content.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   }
   const notice = document.querySelector<HTMLElement>('#notice')!;
   if (notice.textContent !== game.message) notice.textContent = game.message;
@@ -204,6 +204,8 @@ function render(): void {
   content.querySelector('#session-warning-text')!.textContent = game.status === 'elsewhere' ? 'Your settlement is open in another tab or device.' : 'Your connection is paused. Confirmed progress is safe.';
   content.querySelector<HTMLButtonElement>('[data-command="takeover"]')!.hidden = game.status !== 'elsewhere';
   content.querySelector<HTMLButtonElement>('[data-command="reconnect"]')!.hidden = game.status === 'elsewhere';
+  // Restore focus after filling the panels so scroll anchoring sees their final layout.
+  if (focused) content.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
 }
 
 root.addEventListener('click', event => {

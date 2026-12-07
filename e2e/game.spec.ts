@@ -20,6 +20,19 @@ async function gatherTo(page: Page, resource: string, target: number) {
   expect(await amount()).toBeGreaterThanOrEqual(target);
 }
 
+async function clickWithoutScroll(page: Page, key: string) {
+  const button = page.locator(`[data-key="${key}"]`);
+  await button.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const before = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
+  await button.click();
+  await expect(page.locator('#connection')).toHaveText('Saved to the server');
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const after = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
+  expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+}
+
 test('landing, keyboard field notes, both themes, and narrow layout', async ({ page }, testInfo) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /small beginning/ })).toBeVisible();
@@ -73,9 +86,12 @@ test('play the opening, save through refresh, and fence a second browser session
   await page.unroute('**/api/sync');
   await gatherTo(page, 'food', 10); await gatherTo(page, 'wood', 16);
   await expect(page.locator('[data-key="buy-farm"]')).toBeVisible();
-  await page.locator('[data-key="buy-farm"]').click();
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await clickWithoutScroll(page, 'buy-farm');
   await expect(page.getByRole('heading', { name: 'Workforce', exact: true })).toBeVisible();
-  await page.locator('[data-key="assign-farmer"]').click();
+  await clickWithoutScroll(page, 'assign-farmer');
+  await expect(page.locator('[data-key="assign-farmer"]')).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.locator('[data-rate="food"]')).not.toHaveText('+0/s');
   await page.locator('[data-key="gather-wood"]').click();
   await page.screenshot({ path: testInfo.outputPath('opening-desktop.png'), fullPage: true, animations: 'disabled' });

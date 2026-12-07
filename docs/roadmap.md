@@ -9,13 +9,15 @@
 
 Local verification, GitHub Actions, Pages publication, OAuth configuration, and production browser/API smoke checks pass. The owner has confirmed live sign-in and gameplay; same-tab refresh recovery passes automated regressions and awaits the owner's live confirmation; follow `deployment.md` for evidence.
 
-## Fellowship — implemented, release verification in progress
+## Fellowship — implemented and deployed
 
 - Online/away/last-seen roster and read-only settlement visits.
 - Three sequential cooperative projects, safe resource contributions, and permanent worker bonuses.
 - Persistent messages, contribution history, and an activity feed.
 - Administrator invitations, removal, suspension, and restoration.
 - Independent social polling with gameplay-session fencing and atomic D1 contributions.
+
+64 engine/Worker tests and all three Chromium scenarios pass locally and in GitHub Actions. The migration, Worker, and GitHub Pages build are deployed; public browser/API smoke checks pass. See [deployment.md](deployment.md) and [multiplayer.md](multiplayer.md).
 
 ## Later
 

@@ -28,7 +28,7 @@ Local verification, GitHub Actions, Pages publication, OAuth configuration, and 
 
 76 engine/Worker tests and all four browser scenarios pass locally and in CI. The migration, password secret, Worker, and Pages release are deployed; public portal/password-verifier/browser checks pass.
 
-## Chapter Two — implemented; release verification in progress
+## Chapter Two — implemented and deployed
 
 [The River Road](chapter-two-design.md) adds peaceful exploration, planks and provisions, personal restorations, repeatable deliveries, and optional Fellowship facilities. Production, crafting, and travel retain connected-only progress. Personal chapters remain completable alone. The design records costs, a numerical feasibility audit, preservation requirements, and acceptance checks. See deployment.md for release verification.
 

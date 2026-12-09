@@ -6,7 +6,13 @@ Chapter Two adds peaceful connected-time surveys, an artisan workshop, planks/pr
 
 Local verification passes type checking, frontend/Worker builds, 90 engine/Worker/D1 tests, and all five Chromium scenarios. The new tests cover solo chapter reachability, work partitioning and reserves, population allocation, paid pauses, retained delivery claims, explicit version migration, bounded lease accrual, and idempotent/parallel goods contributions. The new browser scenario uses isolated mocked API state for workshop, survey pause/refresh/resume, and a late saved delivery; Worker/D1 integration tests exercise server persistence independently. The existing four browser scenarios retain real disposable Worker/database coverage. No production credentials are used in browser automation. Human pacing feedback remains pending.
 
-Before deployment, export production saves and shared project state privately. Apply migration 0004 before deploying the Worker, then publish the compatible frontend. A v1-only Worker cannot read newly persisted v2 saves: use a v2-compatible rollback or forward fix rather than blindly redeploying the old Worker or overwriting newer progress with a backup.
+Production saves and shared project state were exported privately before migration; the export restored successfully into a disposable SQLite database with all five selected tables present. Migration `0004_river_road.sql` applied successfully, followed by Worker version `67c06d42-09e3-422d-95ea-ef18c0c78bb4`. Live checks passed database health, authentication configuration, unauthenticated rejection, production development-login rejection, permitted-origin/client-version preflight, and untrusted-origin rejection. Accounts and authentication secrets were not changed.
+
+[GitHub Actions verification and Pages deployment](https://github.com/danielclowers/redleaf/actions/runs/48428628724) passed for source commit `9ba79358764ffc7685152fc3e3c593dd91912c94`, including all 90 tests and five Chromium scenarios. A separate production Chromium check matched the published JavaScript/CSS to the tested build and passed the real cross-origin resume request, authentication portal, ten-character password requirement, self-hosted fonts, both themes, mobile overflow, and page-error checks.
+
+The actual published frontend also passed the Chapter Two scenario against isolated mocked saves: artisan assignment and automatic return, crafting, paid survey pause/reload/resume, discovery unlocks, retained delivery claim, the watermill recipe, a 1024 × 600 viewport, and dark/light 390 px layouts. These fixture checks do not sign into or alter a real player's production save; owner playtesting of the complete live chapter and pacing remains pending.
+
+A v1-only Worker cannot read newly persisted v2 saves: use a v2-compatible rollback or forward fix rather than blindly redeploying the old Worker or overwriting newer progress with a backup.
 
 ## Provisioned resources
 

@@ -50,7 +50,7 @@ During a network error, retries wait at least 3 seconds. The UI stops predicting
 
 The persisted schema contains players, invitations, hashed authentication sessions, short-lived OAuth states, and one save row per player. Tokens are generated from 256 bits of cryptographic randomness; only SHA-256 hashes are stored. OAuth code verifiers are retained briefly server-side and consumed once. Invitation claim, player creation, and initial save creation run in a D1 batch; the insert itself rechecks availability to prevent a racing claim.
 
-Save schema v1 has no historical predecessor. `readSave` is the explicit validation/migration boundary and rejects unknown future versions and invalid numeric/allocation bounds without overwriting the row. Future structural changes require real transformations and tests before bumping the schema. Database changes use numbered SQL migrations, independently tracked by D1.
+Save schema v2 explicitly migrates v1 JSON by initializing independent chapter state while preserving every original progression field. Unknown versions fail closed. `readSave` is the explicit validation/migration boundary and rejects unknown future versions and invalid numeric/allocation bounds without overwriting the row. Future structural changes require real transformations and tests before bumping the schema. Database changes use numbered SQL migrations, independently tracked by D1.
 
 Pure engine tests cover formula behavior and charter reachability. Integration tests run the compiled production Worker in Miniflare with disposable D1 and mocked GitHub provider responses. Browser tests use the local-only development identity, exercise actual controls, and check both themes and a 390 px viewport. Live GitHub authorization remains an account-owner browser check; mocked OAuth tests do not establish that provider credentials are configured correctly.
 
@@ -61,3 +61,11 @@ Original schema-version-1 saves are normalized in memory with gathering: null wh
 ## Cooperative multiplayer
 
 The same D1 database contains fellowship membership, projects, immutable contribution receipts, messages, and activity. Contributions use a guarded multi-statement transaction that atomically debits the personal save and credits the project; gameplay and contributions share a single client mutation queue. A fresh internal execution marker gates every transaction statement, avoiding the D1 zero-row-CAS trap. Worker rewards are frozen per personal production interval. Social polling and observer presence never renew another settlement’s lease. Explicit visit projections exclude balances and private persistence/session fields. See [multiplayer.md](multiplayer.md) for protocol, presence, access removal, and future WebSocket migration details.
+
+## River Road state and compatibility
+
+`src/game/chapter.ts` contains chapter content, typed actions, validation, and event-boundary integration. The raw economy remains in engine.ts; its analytical population calculation runs between crafting input/output and journey completion boundaries. Prediction and server accrual use the same implementation. All ordinary jobs, artisans, and reserved crew share the population invariant. Delivery rewards are retained in one bounded pending receipt until an atomic full claim fits storage.
+
+Migration 0004 adds two communal projects and a permanent frontier-unlocked flag; it does not rewrite identity or save rows. Supported v1 saves normalize to v2 when loaded and persist through the existing revision-guarded mutation. New API clients send `X-Redleaf-Client: 2`; authenticated older clients receive 426 with a refresh instruction. CORS explicitly allows the header. New utility bonuses are stored inside chapter state and refreshed after accrual for the next granted interval, so completed facilities do not change previous work.
+
+Rollback requires a v2-compatible Worker; the original Worker cannot read newly persisted v2 saves. Preserve the pre-release database export and prefer a forward fix. Do not deploy the old Worker blindly or restore a database over newer player progress.

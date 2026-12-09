@@ -375,3 +375,39 @@ dialog dd { margin: 0; }
 .admin-member small { display: block; color: var(--muted); font-size: .75rem; }
 .admin-member > div { flex-wrap: wrap; }
 @media(max-width:850px){.masthead{flex-wrap:wrap}.header-tools{flex-wrap:wrap}}
+
+.river-road { margin-top: 1.5rem; }
+.river-road h1 { font-size: 1.8rem; }
+.frontier-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.2rem; align-items:start; }
+.frontier-map { grid-column: 1 / -1; }
+.frontier-body { padding:1.1rem; }
+.frontier-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:.8rem; padding:1rem; }
+.frontier-body > .frontier-cards { padding:1rem 0; }
+.frontier-cards article { background:var(--inset); border:1px solid var(--line); border-radius:4px; padding:1rem; min-width:0; }
+.frontier-cards p { margin:.55rem 0; }
+.frontier-cards button { margin-top:.35rem; }
+.frontier-form { display:flex; flex-wrap:wrap; align-items:end; gap:.65rem; margin:1rem 0; }
+.frontier-form label,.crew-select { display:flex; flex-direction:column; gap:.35rem; font-size:.875rem; }
+.frontier-form input { width:110px; }
+.frontier-form input,.frontier-form select,.crew-select select { max-width:100%; padding:.5rem; color:var(--fg); background:var(--inset); border:1px solid var(--control-border); border-radius:3px; font:inherit; }
+.goods-stores { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.goods-stores strong { display:block; font-size:1.6rem; font-family:var(--font-heading); margin:.4rem 0; }
+#craft-status,#journey-status { min-height:2.8em; margin:.7rem 0; }
+#craft-work,#journey-work { margin:.6rem 0; }
+.frontier-body details { margin-top:1rem; }
+.frontier-cap { color:var(--warn); }
+.route-map { display:flex; flex-wrap:wrap; gap:.5rem; padding:0; list-style:none; }
+.route-map li { padding:.6rem; border:1px solid var(--line); border-radius:3px; color:var(--muted); }
+.route-map .discovered { border-color:var(--green); color:var(--green); }
+.crew-select { max-width:220px; margin-top:1rem; }
+.delivery-receipt { padding:1rem; border:1px solid var(--accent); border-radius:4px; }
+.delivery-receipt button { margin-top:.65rem; }
+.frontier-projects { display:flex; gap:.5rem; flex-wrap:wrap; margin:.75rem 0; }
+@media(max-width:850px) { .frontier-grid { grid-template-columns:1fr; } .frontier-map { grid-column:auto; } }
+@media(max-width:560px) { .river-road h1 { font-size:1.5rem; } .frontier-body,.frontier-cards { padding:.8rem; } .river-road .fellowship-heading { align-items:start; } }
+.frontier-shortcut { display:inline-block; margin-top:.4rem; font-size:.875rem; }
+.frontier-history { margin:1rem; color:var(--muted); font-size:.875rem; }
+.frontier-history summary { cursor:pointer; padding:.4rem 0; }
+.frontier-history li { margin:.7rem 0; color:var(--fg); }
+.frontier-research > .frontier-cards:empty { display:none; }
+@media(max-width:560px) { .river-road .fellowship-heading { flex-direction:column; gap:.75rem; } .river-road .fellowship-heading > .count-badge { align-self:flex-start; } }

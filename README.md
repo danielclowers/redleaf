@@ -7,7 +7,7 @@ A compact, browser-based incremental settlement game. Forage, build workshops, w
 - API health: <https://redleaf-api.guild-api.workers.dev/health>
 - Deployment and verification status: [docs/deployment.md](docs/deployment.md).
 
-Players register with a one-use invite code and choose their own name and password; no GitHub account is needed. The frontend and repository are public; the backend protects account access and individual saves. The Fellowship adds online status, settlement visits, shared construction projects and bonuses, messages, and history. Combat and Legacies are later chapters.
+Players register with a one-use invite code and choose their own name and password; no GitHub account is needed. The frontend and repository are public; the backend protects account access and individual saves. The Fellowship adds online status, settlement visits, shared construction projects and bonuses, messages, and history. The charter opens Chapter Two: peaceful exploration, crafting, research, restorations, and local deliveries. Personal chapters remain solo-accessible; optional Fellowship facilities support shared work.
 
 ## Local development
 
@@ -71,6 +71,7 @@ For another installation, create a new D1 database, update its binding and the b
 Only one active tab/device can progress a settlement. A second session requires explicit takeover. Heartbeats normally run every 8 seconds; an accepted request grants at most 20 seconds of connected progression. A longer absence earns nothing beyond the existing grace interval. There is no continuously running server loop, WebSocket, or localStorage progression save.
 
 - [Game design](docs/game-design.md)
+- [Chapter Two rules and design](docs/chapter-two-design.md)
 - [Architecture and transaction protocol](docs/architecture.md)
 - [Balancing and playtest notes](docs/balancing.md)
 - [Accounts, invite codes, and recovery](docs/accounts.md)

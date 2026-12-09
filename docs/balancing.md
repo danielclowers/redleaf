@@ -52,3 +52,11 @@ Earned totals record only resources that entered storage. Unlocks remain earned 
 Automated reachability follows a legal start/stop path from the initial state to the charter, using one selected personal task, independent worker production, actual costs, and storage limits. The regression requires a first farm within 30 simulated seconds and the charter within 20 simulated minutes. This establishes reachability, not a human enjoyment guarantee.
 
 Browser verification exercises sustained gathering without repeated clicks, stopping and switching tasks, independent workers, purchase quantities, storage unlocks, chronicle filters, task persistence through refresh, and session takeover. Further player feedback should tune the time spent waiting between decisions and the transition to the scholar stage.
+
+## Chapter Two and storage expansion
+
+See [The River Road](chapter-two-design.md) for research, workshop recipes, crew work, restoration costs, and delivery exchanges. These extend the economy after the charter. Planks/provisions have separate 60/40 storage, doubled by Packing; they are not personal gathering resources. Artisans and expedition crew share the same whole-settler allocation budget as ordinary jobs.
+
+Granary and warehouse costs preserve the original rounded exponential prices through zero-based owned count 8. Later purchases cost `ceil(base * 1.4^8) + increment * (owned - 8)`: warehouse increments are 100 wood/60 food; granary increments are 90 wood/45 food. Storage effects remain linear. This removes the old warehouse-13 self-block without changing opening prices or refunding previous purchases.
+
+Existing Fellowship bonuses affect the original raw-resource professions only. Optional Trail markers and Common toolshed independently add 5% crew/artisan work rates, frozen per accepted interval. All personal chapter requirements remain reachable with zero shared bonuses. Production, processing, travel, and deliveries stop after granted connected time expires.

@@ -45,6 +45,7 @@ export async function acquire(env: Env, player: Player, body: Record<string, unk
   if (row.session_id && row.active_until > now && !input.takeover) throw new HttpError(409, 'This settlement is open in another tab or device. Take over to play here.', 'SESSION_ACTIVE', { snapshot: snapshot(row, player, now) });
   const state = accrue(row, now);
   const workerBonus = await currentBonus(env, player);
+  state.chapter.bonuses = await currentUtilityBonuses(env, player);
   const updated = await env.DB.prepare('UPDATE saves SET state = ?, worker_bonus = ?, revision = revision + 1, session_id = ?, sequence = 0, last_at = ?, active_until = ?, receipt_digest = NULL, receipt = NULL, updated_at = ? WHERE player_id = ? AND revision = ? RETURNING *')
     .bind(JSON.stringify(state), workerBonus, input.sessionId, now, now + RULES.graceMs, now, player.id, row.revision).first<SaveRow>();
   if (!updated) revisionConflict(await load(env, player), player, now);
@@ -66,13 +67,14 @@ export async function sync(env: Env, player: Player, body: Record<string, unknow
   const messages: string[] = [];
   for (const action of input.actions) {
     try {
-      if (!action || typeof action !== 'object' || !['work', 'gather', 'buy', 'assign', 'charter'].includes(action.type)) throw new Error('Unknown action.');
+      if (!action || typeof action !== 'object' || !['work', 'gather', 'buy', 'assign', 'charter', 'research', 'establish', 'craft', 'stop-craft', 'artisans', 'reserves', 'journey', 'pause-journey', 'cancel-journey', 'claim-delivery'].includes(action.type)) throw new Error('Unknown action.');
       // Retire instant rewards before opening the shared economy.
       if (action.type === 'gather') throw new Error('Click gathering has retired. Refresh and choose a start/stop task.');
       applyAction(state, action as Action);
     } catch (error) { messages.push(error instanceof Error ? error.message : 'An action could not be completed.'); }
   }
   const workerBonus = await currentBonus(env, player);
+  state.chapter.bonuses = await currentUtilityBonuses(env, player);
   const next: SaveRow = { ...row, worker_bonus: workerBonus, state: JSON.stringify(state), revision: row.revision + 1, sequence: input.sequence, last_at: now, active_until: input.pause ? now : now + RULES.graceMs, session_id: input.pause ? null : row.session_id, gather_tokens: tokens, gather_at: now };
   const result: SyncResponse = { snapshot: snapshot(next, player, now, state), messages };
   const committed = await env.DB.prepare('UPDATE saves SET state = ?, worker_bonus = ?, revision = ?, session_id = ?, sequence = ?, last_at = ?, active_until = ?, gather_tokens = ?, gather_at = ?, receipt_digest = ?, receipt = ?, updated_at = ? WHERE player_id = ? AND revision = ? AND session_id = ? AND sequence = ? RETURNING revision')
@@ -90,4 +92,9 @@ export async function sync(env: Env, player: Player, body: Record<string, unknow
 export async function currentBonus(env: Env, player: Player): Promise<number> {
   const row = await env.DB.prepare('SELECT f.worker_bonus FROM fellowship f JOIN members m ON m.player_id = ? AND m.active = 1 WHERE f.id = 1').bind(player.id).first<{ worker_bonus: number }>();
   return row?.worker_bonus ?? 0;
+}
+
+export async function currentUtilityBonuses(env: Env, player: Player): Promise<{craft:number;crew:number}> {
+  const rows = await env.DB.prepare('SELECT p.id FROM projects p JOIN members m ON m.player_id = ? AND m.active = 1 WHERE p.id IN (4,5) AND p.completed_at IS NOT NULL').bind(player.id).all<{id:number}>();
+  return {crew:rows.results.some(r=>r.id===4)?.05:0,craft:rows.results.some(r=>r.id===5)?.05:0};
 }

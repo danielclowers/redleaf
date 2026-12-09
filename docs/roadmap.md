@@ -28,9 +28,13 @@ Local verification, GitHub Actions, Pages publication, OAuth configuration, and 
 
 76 engine/Worker tests and all four browser scenarios pass locally and in CI. The migration, password secret, Worker, and Pages release are deployed; public portal/password-verifier/browser checks pass.
 
+## Chapter Two — implemented; release verification in progress
+
+[The River Road](chapter-two-design.md) adds peaceful exploration, planks and provisions, personal restorations, repeatable deliveries, and optional Fellowship facilities. Production, crafting, and travel retain connected-only progress. Personal chapters remain completable alone. The design records costs, a numerical feasibility audit, preservation requirements, and acceptance checks. See deployment.md for release verification.
+
 ## Later
 
-1. Iron, equipment, combat, regions, and exploration with meaningful resource sinks.
+1. Playtest Chapter Two pacing and the usefulness of its delivery exchanges before adding further regions.
 2. Achievements and Legacies, balanced around a complete repeatable arc.
 3. Richer statistics and optional leaderboards.
 4. Standing worker pledges and further cooperative goals after playtesting.

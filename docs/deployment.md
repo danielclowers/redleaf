@@ -1,5 +1,13 @@
 # Deployment and verification
 
+## The River Road — December 9, 2026
+
+Chapter Two adds peaceful connected-time surveys, an artisan workshop, planks/provisions, research, personal restorations, repeatable deliveries, and two optional shared facilities. Existing identities, accounts, progress, and shared project history are preserved. Migration `0004_river_road.sql` adds communal projects and their permanent unlock flag; supported v1 save JSON is explicitly normalized to v2 on load and committed through existing revision guards. Authenticated legacy clients receive a 426 refresh instruction; API clients send the CORS-allowed `X-Redleaf-Client: 2` header.
+
+Local verification passes type checking, frontend/Worker builds, 90 engine/Worker/D1 tests, and all five Chromium scenarios. The new tests cover solo chapter reachability, work partitioning and reserves, population allocation, paid pauses, retained delivery claims, explicit version migration, bounded lease accrual, and idempotent/parallel goods contributions. The new browser scenario uses isolated mocked API state for workshop, survey pause/refresh/resume, and a late saved delivery; Worker/D1 integration tests exercise server persistence independently. The existing four browser scenarios retain real disposable Worker/database coverage. No production credentials are used in browser automation. Human pacing feedback remains pending.
+
+Before deployment, export production saves and shared project state privately. Apply migration 0004 before deploying the Worker, then publish the compatible frontend. A v1-only Worker cannot read newly persisted v2 saves: use a v2-compatible rollback or forward fix rather than blindly redeploying the old Worker or overwriting newer progress with a backup.
+
 ## Provisioned resources
 
 | Component | Address / identifier |

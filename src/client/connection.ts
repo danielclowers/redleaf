@@ -1,5 +1,5 @@
 import { RULES } from '../game/content';
-import { advance, applyAction, type Action, type GameState } from '../game/engine';
+import { advance, applyAction, readSave, type Action, type GameState } from '../game/engine';
 import type { ContributionIntent, ContributionResponse } from '../game/fellowship';
 import type { Snapshot, SyncRequest, SyncResponse } from '../game/protocol';
 import { TabSession } from './tab-session';
@@ -70,7 +70,7 @@ export class Connection extends EventTarget {
     if (!API_URL) throw new Error('The game API has not been configured for this deployment.');
     const response = await fetch(`${API_URL}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { ...(path.startsWith('/api/') ? {'X-Redleaf-Client':'2'} : {}), ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(12000), credentials, cache: 'no-store',
     });
@@ -129,6 +129,7 @@ export class Connection extends EventTarget {
   }
 
   private accept(snapshot: Snapshot, startedAt = performance.now()): void {
+    snapshot.state = readSave(JSON.stringify(snapshot.state));
     this.snapshot = snapshot;
     this.baseTime = startedAt;
     this.lastContact = performance.now();

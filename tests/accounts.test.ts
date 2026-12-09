@@ -7,7 +7,7 @@ const ORIGIN = 'http://127.0.0.1:5173';
 const password = 'Maple!2026'; // Exactly ten characters exercises the minimum in every account flow.
 let mf: Miniflare, db: D1Database, admin = '', adminId = '';
 async function req(path: string, body?: unknown, token = '', origin = ORIGIN): Promise<Response> {
-  return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Origin: origin, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
+  return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Redleaf-Client':'2', Origin: origin, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
 }
 async function code(target?: string): Promise<string> {
   const result = await req('/api/fellowship/codes', target ? { action: 'recover', playerId: target } : { action: 'generate' }, admin);
@@ -40,7 +40,7 @@ describe('invite accounts without GitHub', () => {
     expect((await req('/auth/register', {}, '', 'https://untrusted.example')).status).toBe(403);
     // The form is on the Worker origin, so it must be permitted to post locally.
     expect((await req('/auth/login', { name: 'someone', password }, '', 'http://localhost')).status).toBe(401);
-    const preflight = await mf.dispatchFetch('http://localhost/auth/login', { method: 'OPTIONS', headers: { Origin: ORIGIN } });
+    const preflight = await mf.dispatchFetch('http://localhost/auth/login', { method: 'OPTIONS', headers: { 'X-Redleaf-Client':'2', Origin: ORIGIN } });
     expect(preflight.headers.get('Access-Control-Allow-Credentials')).toBe('true');
   });
 

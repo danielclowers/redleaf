@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-09 — The River Road
+
+- Continue beyond the charter with peaceful surveys, research, a workshop, and personal restorations.
+- Process planks and provisions with artisan allocation, count/stock orders, and editable reserves.
+- Pause and resume paid journeys, restore the crossing and watermill, and open waystation deliveries.
+- Preserve pending rewards when stores are full; keep every activity on connected-time progression.
+- Add optional Trail markers and Common toolshed facilities with safe goods contributions and separate work bonuses.
+- Preserve accounts and existing progress through an explicit v1-to-v2 save migration; require older clients to refresh.
+- Remove storage self-blocking prices after the opening curve and retain stable keyboard focus and scrolling.
+
 ## 2026-12-07 — Invite-code accounts
 
 - Add Redleaf name/password registration and sign-in without a GitHub account.

@@ -10,7 +10,7 @@ let token = '';
 let oauthIdentity = { id: 987654, login: 'uninvited-settler' };
 let oauthTokenResponse: Record<string, string> = { access_token: 'fixture-access-token' };
 async function request(path: string, body?: unknown, auth = token, origin = ORIGIN): Promise<Response> {
-  return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual', headers: { Origin: origin, ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
+  return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', redirect: 'manual', headers: { 'X-Redleaf-Client':'2', Origin: origin, ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
 }
 async function login(): Promise<string> {
   const res = await request('/auth/development', {}, '');
@@ -56,13 +56,13 @@ describe('real Worker and D1', () => {
   });
 
   it('allows only the exact frontend in CORS preflights', async () => {
-    const res = await mf.dispatchFetch('http://localhost/api/sync', { method: 'OPTIONS', headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'POST' } });
+    const res = await mf.dispatchFetch('http://localhost/api/sync', { method: 'OPTIONS', headers: { 'X-Redleaf-Client':'2', Origin: ORIGIN, 'Access-Control-Request-Method': 'POST' } });
     expect(res.status).toBe(204); expect(res.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
     expect(res.headers.get('Access-Control-Allow-Credentials')).toBeNull();
   });
 
   it('does not expose the development login on a public hostname', async () => {
-    const res = await mf.dispatchFetch('https://redleaf.example/auth/development', { method: 'POST', headers: { Origin: ORIGIN } });
+    const res = await mf.dispatchFetch('https://redleaf.example/auth/development', { method: 'POST', headers: { 'X-Redleaf-Client':'2', Origin: ORIGIN } });
     expect(res.status).toBe(404);
   });
 
@@ -87,7 +87,7 @@ describe('real Worker and D1', () => {
   });
 
   it('permits credentialed resume preflights only for the configured origin', async () => {
-    const response = await mf.dispatchFetch('http://localhost/auth/resume', { method: 'OPTIONS', headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } });
+    const response = await mf.dispatchFetch('http://localhost/auth/resume', { method: 'OPTIONS', headers: { 'X-Redleaf-Client':'2', Origin: ORIGIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } });
     expect(response.status).toBe(204);
     expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true');
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);

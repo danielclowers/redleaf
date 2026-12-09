@@ -12,7 +12,7 @@ export default {
     try {
       if (requestOrigin && requestOrigin !== origin && !(requestOrigin === new URL(request.url).origin && ['/auth/login', '/auth/register'].includes(new URL(request.url).pathname))) throw new HttpError(403, 'This origin is not allowed.');
       if (request.method === 'OPTIONS') {
-        response = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' } });
+        response = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Redleaf-Client', 'Access-Control-Max-Age': '600' } });
       } else {
         const path = new URL(request.url).pathname;
         const auth = await authRoute(request, env);
@@ -22,6 +22,7 @@ export default {
           response = json({ ok: true, version: '0.1.0', authenticationConfigured: Boolean(env.AUTH_PEPPER || (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET)), passwordAuthenticationConfigured: Boolean(env.AUTH_PEPPER) });
         } else if (path.startsWith('/api/')) {
           const player = await authenticate(request, env);
+          if (request.headers.get('X-Redleaf-Client') !== '2' && path !== '/api/logout') throw new HttpError(426, 'A Redleaf update is ready. Refresh this page to continue; your progress is preserved.', 'CLIENT_UPDATE');
           if (request.method === 'POST' && requestOrigin !== origin) throw new HttpError(403, 'An allowed Origin is required.');
           if (path === '/api/state' && request.method === 'GET') response = json(await getSnapshot(env, player));
           else if (path === '/api/acquire' && request.method === 'POST') response = json(await acquire(env, player, await bodyJson(request)));

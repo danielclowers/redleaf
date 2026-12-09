@@ -9,7 +9,7 @@ export type Milestone = 'supplies' | 'homestead' | 'stone' | 'learning' | 'chart
 export type Quantity = 1 | 10 | 25 | 'max';
 
 export const RULES = {
-  schemaVersion: 1, heartbeatMs: 8000, graceMs: 20000,
+  schemaVersion: 2, heartbeatMs: 8000, graceMs: 20000,
   gatherAmount: 2, clicksPerSecond: 5, clickBurst: 10, batchLimit: 40,
   personalRate: 2,
   populationPerSecond: 0.09, growthFoodGate: 10, buildingLimit: 500,

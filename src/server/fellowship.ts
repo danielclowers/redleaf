@@ -1,8 +1,9 @@
+import { SUPPLIES, balance, chapterSpend, type Price } from '../game/chapter';
 import { rates, readSave } from '../game/engine';
 import { RESOURCE_IDS, RULES, type Amounts } from '../game/content';
 import type { ContributionIntent, ContributionRequest, ContributionResponse, Fellowship, Project, Visit } from '../game/fellowship';
 import type { Player } from '../game/protocol';
-import { accrue, currentBonus, load, revisionConflict, snapshot, type SaveRow } from './persistence';
+import { accrue, currentBonus, currentUtilityBonuses, load, revisionConflict, snapshot, type SaveRow } from './persistence';
 import { hash, HttpError, type Env } from './types';
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value);
@@ -14,12 +15,18 @@ async function member(env: Env, player: Player): Promise<void> {
   if (row?.active !== 1) throw new HttpError(403, 'Your settlement is not a fellowship member. Ask the administrator to add you.', 'NOT_MEMBER');
 }
 
+async function frontierOpen(env: Env): Promise<boolean> {
+  await env.DB.prepare("UPDATE fellowship SET frontier_unlocked = 1 WHERE id = 1 AND frontier_unlocked = 0 AND EXISTS (SELECT 1 FROM saves s JOIN members m ON m.player_id = s.player_id AND m.active = 1 JOIN json_each(s.state, '$.chapter.built') b WHERE b.value = 'crossing')").run();
+  return Boolean((await env.DB.prepare('SELECT frontier_unlocked FROM fellowship WHERE id = 1').first<{frontier_unlocked:number}>())?.frontier_unlocked);
+}
+
 export async function overview(env: Env, player: Player): Promise<Fellowship> {
   await member(env, player);
   const now = Date.now();
   // Explicit projection: session identifiers, balances, and credentials never leave this service.
   const rows = await env.DB.prepare('SELECT p.id, p.name, p.social_seen_at, p.away, s.last_at, s.active_until, s.state FROM members m JOIN players p ON p.id = m.player_id JOIN saves s ON s.player_id = p.id WHERE m.active = 1 AND p.disabled_at IS NULL ORDER BY p.name COLLATE NOCASE').all<{ id: string; name: string; social_seen_at: number; away: number; last_at: number; active_until: number; state: string }>();
-  const projects = await env.DB.prepare('SELECT * FROM projects ORDER BY id').all<ProjectRow>();
+  const frontier = await frontierOpen(env);
+  const projects = await env.DB.prepare('SELECT * FROM projects WHERE id <= 3 OR ? = 1 ORDER BY id').bind(Number(frontier)).all<ProjectRow>();
   const messages = await env.DB.prepare('SELECT m.id, p.name, m.text, m.created_at AS at FROM messages m JOIN players p ON p.id = m.player_id ORDER BY m.id DESC LIMIT 50').all<Fellowship['messages'][number]>();
   const events = await env.DB.prepare('SELECT e.id, COALESCE(p.name, \'Fellowship\') AS name, e.kind, e.detail, e.created_at AS at FROM fellowship_events e LEFT JOIN players p ON p.id = e.player_id ORDER BY e.id DESC LIMIT 50').all<Fellowship['events'][number]>();
   const contributions = await env.DB.prepare('SELECT p.name, c.project_id AS projectId, c.resource, c.amount, c.created_at AS at FROM contributions c JOIN players p ON p.id = c.player_id ORDER BY c.created_at DESC, c.attempt_id DESC LIMIT 30').all<Fellowship['contributions'][number]>();
@@ -46,7 +53,7 @@ export async function visit(env: Env, player: Player, id: string): Promise<Visit
   const row = await env.DB.prepare('SELECT p.name, s.state, s.last_at, s.worker_bonus FROM members m JOIN players p ON p.id = m.player_id JOIN saves s ON s.player_id = p.id WHERE p.id = ? AND m.active = 1 AND p.disabled_at IS NULL').bind(id).first<{ name: string; state: string; last_at: number; worker_bonus: number }>();
   if (!row) throw new HttpError(404, 'That settlement is unavailable.');
   const s = readSave(row.state);
-  return { name: row.name, population: Math.floor(s.population), buildings: s.buildings, workers: s.workers, production: rates(s, row.worker_bonus), milestones: s.milestones, task: s.gathering, asOf: row.last_at };
+  return { name: row.name, population: Math.floor(s.population), buildings: s.buildings, workers: s.workers, production: rates(s, row.worker_bonus), milestones: s.milestones, task: s.gathering, asOf: row.last_at, frontier: {research:s.chapter.research,built:s.chapter.built,surveyed:s.chapter.surveyed,artisans:s.chapter.artisans,journey:s.chapter.journey} };
 }
 
 export async function postMessage(env: Env, player: Player, body: Record<string, unknown>): Promise<{ ok: true }> {
@@ -65,7 +72,7 @@ export async function postMessage(env: Env, player: Player, body: Record<string,
 export async function contribute(env: Env, player: Player, body: Record<string, unknown>): Promise<ContributionResponse> {
   await member(env, player);
   const input = body as unknown as ContributionRequest;
-  if (!uuid(input.commandId) || !uuid(input.sessionId) || !Number.isSafeInteger(input.projectId) || !RESOURCE_IDS.includes(input.resource) || !Number.isSafeInteger(input.upTo) || input.upTo < 1 || input.upTo > 1000000 || typeof input.keepFood !== 'boolean' || !Number.isSafeInteger(input.revision) || input.revision < 0 || !Number.isSafeInteger(input.sequence) || input.sequence < 1) throw new HttpError(400, 'Invalid contribution.');
+  if (!uuid(input.commandId) || !uuid(input.sessionId) || !Number.isSafeInteger(input.projectId) || !SUPPLIES.includes(input.resource) || !Number.isSafeInteger(input.upTo) || input.upTo < 1 || input.upTo > 1000000 || typeof input.keepFood !== 'boolean' || !Number.isSafeInteger(input.revision) || input.revision < 0 || !Number.isSafeInteger(input.sequence) || input.sequence < 1) throw new HttpError(400, 'Invalid contribution.');
   const intent: ContributionIntent = { commandId: input.commandId, projectId: input.projectId, resource: input.resource, upTo: input.upTo, keepFood: input.keepFood };
   const digest = await hash(JSON.stringify(intent));
   const receipt = async () => {
@@ -83,20 +90,25 @@ export async function contribute(env: Env, player: Player, body: Record<string, 
     if (row.revision !== input.revision) revisionConflict(row, player, now);
     if (row.sequence + 1 !== input.sequence) throw new HttpError(409, 'Reconnect before contributing.', 'SEQUENCE_CONFLICT', { snapshot: snapshot(row, player, now) });
     if (row.active_until <= now) throw new HttpError(409, 'Reconnect before contributing.', 'CONTRIBUTION_CHANGED', { snapshot: snapshot(row, player, now) });
-    const project = await env.DB.prepare('SELECT * FROM projects WHERE completed_at IS NULL ORDER BY id LIMIT 1').first<ProjectRow>();
+    const unlocked = input.projectId <= 3 || await frontierOpen(env);
+    const project = unlocked ? await env.DB.prepare('SELECT * FROM projects WHERE id = ? AND completed_at IS NULL AND (id > 3 OR id = (SELECT MIN(id) FROM projects WHERE id <= 3 AND completed_at IS NULL))').bind(input.projectId).first<ProjectRow>() : null;
     if (!project || project.id !== input.projectId) throw new HttpError(409, 'This project has finished. Check the next project.', 'CONTRIBUTION_CHANGED');
-    const required = JSON.parse(project.required) as Partial<Amounts>;
-    const supplied = JSON.parse(project.supplied) as Partial<Amounts>;
+    const required = JSON.parse(project.required) as Price;
+    const supplied = JSON.parse(project.supplied) as Price;
     const state = accrue(row, now);
     const reserve = input.resource === 'food' && input.keepFood ? RULES.growthFoodGate : 0;
-    const accepted = Math.min(input.upTo, Math.max(0, Math.floor(state.resources[input.resource] - reserve)), Math.max(0, (required[input.resource] ?? 0) - (supplied[input.resource] ?? 0)));
+    const accepted = Math.min(input.upTo, Math.max(0, Math.floor(balance(state, input.resource) - reserve)), Math.max(0, (required[input.resource] ?? 0) - (supplied[input.resource] ?? 0)));
     if (accepted < 1) throw new HttpError(409, 'No supplies can be contributed. Check your balance, reserve, and the project remainder.', 'CONTRIBUTION_CHANGED');
-    state.resources[input.resource] -= accepted;
+    chapterSpend(state, {[input.resource]:accepted});
     supplied[input.resource] = (supplied[input.resource] ?? 0) + accepted;
-    const completed = RESOURCE_IDS.every(r => (supplied[r] ?? 0) >= (required[r] ?? 0));
-    const workerBonus = Math.min(0.15, await currentBonus(env, player) + (completed ? 0.05 : 0));
+    const completed = SUPPLIES.every(r => (supplied[r] ?? 0) >= (required[r] ?? 0));
+    const workerBonus = Math.min(0.15, await currentBonus(env, player) + (completed && project.id <= 3 ? 0.05 : 0));
+    state.chapter.bonuses = await currentUtilityBonuses(env, player);
+    if (completed && project.id === 4) state.chapter.bonuses.crew = .05;
+    if (completed && project.id === 5) state.chapter.bonuses.craft = .05;
+    const reward = project.id <= 3 ? '+5% worker production' : project.id === 4 ? '+5% expedition work' : '+5% artisan work';
     const next: SaveRow = { ...row, state: JSON.stringify(state), revision: row.revision + 1, sequence: input.sequence, last_at: now, active_until: now + RULES.graceMs, worker_bonus: workerBonus };
-    const result: ContributionResponse = { snapshot: snapshot(next, player, now, state), messages: [`Contributed ${accepted} ${input.resource}.${completed ? ' Project complete! Everyone’s workers gain +5% production.' : ''}`], accepted, completed };
+    const result: ContributionResponse = { snapshot: snapshot(next, player, now, state), messages: [`Contributed ${accepted} ${input.resource}.${completed ? ` Project complete! ${reward}.` : ''}`], accepted, completed };
     const attempt = crypto.randomUUID();
     const guard = 'EXISTS (SELECT 1 FROM contributions WHERE attempt_id = ?)';
     await env.DB.batch([
@@ -105,18 +117,18 @@ export async function contribute(env: Env, player: Player, body: Record<string, 
       env.DB.prepare(`INSERT OR IGNORE INTO contributions(player_id, command_id, attempt_id, intent_hash, project_id, resource, amount, receipt, created_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE
         EXISTS (SELECT 1 FROM saves WHERE player_id = ? AND revision = ? AND session_id = ? AND sequence = ?) AND
-        EXISTS (SELECT 1 FROM projects WHERE id = ? AND revision = ? AND completed_at IS NULL AND id = (SELECT MIN(id) FROM projects WHERE completed_at IS NULL)) AND
+        EXISTS (SELECT 1 FROM projects WHERE id = ? AND revision = ? AND completed_at IS NULL AND  (id > 3 OR id = (SELECT MIN(id) FROM projects WHERE id <= 3 AND completed_at IS NULL))) AND
         EXISTS (SELECT 1 FROM members m JOIN players p ON p.id = m.player_id WHERE p.id = ? AND m.active = 1 AND p.disabled_at IS NULL)`)
         .bind(player.id, input.commandId, attempt, digest, project.id, input.resource, accepted, JSON.stringify(result), now, player.id, row.revision, input.sessionId, row.sequence, project.id, project.revision, player.id),
       env.DB.prepare(`UPDATE saves SET state = ?, worker_bonus = ?, revision = ?, sequence = ?, last_at = ?, active_until = ?, updated_at = ?, receipt = NULL, receipt_digest = NULL WHERE player_id = ? AND ${guard}`)
         .bind(next.state, workerBonus, next.revision, next.sequence, now, next.active_until, now, player.id, attempt),
       env.DB.prepare(`UPDATE projects SET supplied = ?, revision = revision + 1, completed_at = ? WHERE id = ? AND ${guard}`)
         .bind(JSON.stringify(supplied), completed ? now : null, project.id, attempt),
-      env.DB.prepare(`UPDATE fellowship SET worker_bonus = MIN(0.15, worker_bonus + ?) WHERE id = 1 AND ? = 1 AND ${guard}`).bind(completed ? 0.05 : 0, Number(completed), attempt),
+      env.DB.prepare(`UPDATE fellowship SET worker_bonus = MIN(0.15, worker_bonus + ?) WHERE id = 1 AND ? = 1 AND ${guard}`).bind(completed && project.id <= 3 ? 0.05 : 0, Number(completed), attempt),
       env.DB.prepare(`INSERT INTO fellowship_events(player_id, project_id, kind, detail, created_at) SELECT ?, ?, 'contribution', ?, ? WHERE ${guard}`)
         .bind(player.id, project.id, `${accepted} ${input.resource} → ${project.name}`, now, attempt),
       env.DB.prepare(`INSERT INTO fellowship_events(player_id, project_id, kind, detail, created_at, completion_key) SELECT ?, ?, 'completion', ?, ?, ? WHERE ? = 1 AND ${guard}`)
-        .bind(player.id, project.id, `${project.name} completed · +5% worker production for members`, now, project.id, Number(completed), attempt),
+        .bind(player.id, project.id, `${project.name} completed · ${reward} for members`, now, project.id, Number(completed), attempt),
     ]);
     const saved = await receipt();
     if (saved) return saved;

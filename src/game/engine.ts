@@ -1,7 +1,9 @@
+import { initialChapter, extraEmployed, advanceChapter, chapterAction, chapterObjective, validateChapter, type ChapterState, type ChapterAction } from './chapter';
 import { BUILDINGS, BUILDING_IDS, CHARTER, JOBS, JOB_IDS, RESOURCE_IDS, RULES, type Amounts, type Building, type Job, type Milestone, type Quantity, type Resource } from './content';
 
 export interface GameState {
   schemaVersion: number;
+  chapter: ChapterState;
   resources: Amounts;
   earned: Amounts;
   buildings: Record<Building, number>;
@@ -12,7 +14,7 @@ export interface GameState {
   gathering: Resource | null;
 }
 
-export type Action =
+export type Action = ChapterAction
   | { type: 'work'; resource: Resource | null }
   | { type: 'gather'; resource: Resource; count: number }
   | { type: 'buy'; building: Building; quantity: Quantity }
@@ -23,7 +25,7 @@ export class GameError extends Error {}
 
 export function initialState(): GameState {
   return {
-    schemaVersion: RULES.schemaVersion,
+    schemaVersion: RULES.schemaVersion, chapter: initialChapter(),
     resources: { food: 0, wood: 0, stone: 0, knowledge: 0 },
     earned: { food: 0, wood: 0, stone: 0, knowledge: 0 },
     buildings: Object.fromEntries(BUILDING_IDS.map(id => [id, 0])) as Record<Building, number>,
@@ -34,7 +36,7 @@ export function initialState(): GameState {
 
 export const housing = (s: GameState) => 4 + s.buildings.cottage * 2;
 export const employed = (s: GameState) => JOB_IDS.reduce((n, id) => n + s.workers[id], 0);
-export const available = (s: GameState) => Math.max(0, Math.floor(s.population + 1e-9) - employed(s));
+export const available = (s: GameState) => Math.max(0, Math.floor(s.population + 1e-9) - employed(s) - extraEmployed(s));
 export const hasMilestone = (s: GameState, id: Milestone) => s.milestones.includes(id);
 export const buildingUnlocked = (s: GameState, id: Building) => !BUILDINGS[id].milestone || hasMilestone(s, BUILDINGS[id].milestone!);
 export const jobUnlocked = (s: GameState, id: Job) => s.buildings[JOBS[id].building] > 0;
@@ -63,7 +65,7 @@ export function updateMilestones(s: GameState): void {
 }
 
 /** Mutates the supplied state. Splits analytically at the food threshold, not per tick. */
-export function advance(s: GameState, seconds: number, workerBonus = 0): void {
+function advanceRaw(s: GameState, seconds: number, workerBonus = 0): void {
   if (!Number.isFinite(seconds) || seconds < 0) throw new GameError('Invalid elapsed time.');
   const production = rates(s, workerBonus);
   let growingSeconds = seconds;
@@ -76,6 +78,13 @@ export function advance(s: GameState, seconds: number, workerBonus = 0): void {
   updateMilestones(s);
 }
 
+export function advance(s: GameState, seconds: number, workerBonus = 0): void {
+  if (!Number.isFinite(seconds) || seconds < 0) throw new GameError('Invalid elapsed time.');
+  s.chapter ??= initialChapter();
+  if (!s.chapter.order && !s.chapter.journey) { advanceRaw(s, seconds, workerBonus); return; }
+  advanceChapter(s, seconds, dt => advanceRaw(s, dt, workerBonus), rates(s, workerBonus), capacities(s));
+}
+
 export function cost(s: GameState, id: Building, count = 1): Partial<Amounts> {
   if (!Number.isInteger(count) || count < 0 || count > RULES.buildingLimit || s.buildings[id] + count > RULES.buildingLimit) throw new GameError('Building limit reached.');
   const def = BUILDINGS[id];
@@ -84,7 +93,11 @@ export function cost(s: GameState, id: Building, count = 1): Partial<Amounts> {
     const base = def.base[resource];
     if (base === undefined) continue;
     let total = 0;
-    for (let i = 0; i < count; i++) total += Math.ceil(base * def.scaling ** (s.buildings[id] + i) - 1e-10);
+    for (let i = 0; i < count; i++) {
+      const n = s.buildings[id] + i;
+      const increments = id === 'warehouse' ? { wood: 100, food: 60 } : id === 'granary' ? { wood: 90, food: 45 } : null;
+      total += increments && n > 8 ? Math.ceil(base * def.scaling ** 8 - 1e-10) + (increments[resource as 'wood' | 'food'] ?? 0) * (n - 8) : Math.ceil(base * def.scaling ** n - 1e-10);
+    }
     result[resource] = total;
   }
   return result;
@@ -116,6 +129,7 @@ export function charterRequirements(s: GameState): string[] {
 }
 
 export function applyAction(s: GameState, action: Action): void {
+  s.chapter ??= initialChapter();
   switch (action.type) {
     case 'work': {
       if (action.resource !== null && (!RESOURCE_IDS.includes(action.resource) || !resourceUnlocked(s, action.resource))) throw new GameError('This resource is not available yet.');
@@ -153,7 +167,7 @@ export function applyAction(s: GameState, action: Action): void {
       spend(s, CHARTER.cost);
       s.milestones.push('charter');
       break;
-    default: throw new GameError('Unknown action.');
+    default: chapterAction(s, action, available(s), capacities(s));
   }
   updateMilestones(s);
 }
@@ -170,13 +184,15 @@ export function objective(s: GameState): { title: string; detail: string; progre
   if (!hasMilestone(s, 'learning')) return { title: 'Lay lasting foundations', detail: 'Build a quarry and welcome 8 settlers to discover the next chapter.', progress: Number(s.buildings.quarry > 0) * 0.5 + Math.min(1, s.population / 8) * 0.5 };
   if (!s.buildings.library) return { title: 'Keep a record', detail: 'Build a library. Scholars will turn idle hands into new ideas.', progress: Math.min(1, s.resources.wood / 70) * 0.5 + Math.min(1, s.resources.stone / 45) * 0.5 };
   if (!hasMilestone(s, 'charter')) return { title: 'Write the settlement charter', detail: '12 settlers · 3 farms · 3 lumberyards · 2 quarries · 1 library. Gather the charter supplies below.', progress: (Math.min(1, s.population / 12) + Math.min(1, s.buildings.farm / 3) + Math.min(1, s.buildings.lumberyard / 3) + Math.min(1, s.buildings.quarry / 2) + Math.min(1, s.resources.knowledge / 80)) / 5 };
-  return { title: 'Redleaf, established', detail: 'The charter is signed. Keep building, refine your workforce, and make this clearing your own.', progress: 1 };
+  return chapterObjective(s);
 }
 
 /** Version migration boundary. Invalid/future saves fail closed, never reset. */
 export function readSave(raw: string): GameState {
   const s = JSON.parse(raw) as GameState;
-  if (!s || s.schemaVersion !== RULES.schemaVersion) throw new GameError('This save needs a supported migration. Your progress has been preserved.');
+  if (!s || ![1, RULES.schemaVersion].includes(s.schemaVersion)) throw new GameError('This save needs a supported migration. Your progress has been preserved.');
+  if (s.schemaVersion === 1) { s.chapter = initialChapter(); s.schemaVersion = RULES.schemaVersion; }
+  validateChapter(s);
   // Additive extension: original saves had no personal task. Keep every existing balance.
   if (s.gathering === undefined) s.gathering = null;
   const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
@@ -184,7 +200,7 @@ export function readSave(raw: string): GameState {
   for (const id of RESOURCE_IDS) if (!finite(s.resources[id]) || !finite(s.earned[id])) throw new GameError('Invalid resource data.');
   for (const id of BUILDING_IDS) if (!Number.isInteger(s.buildings[id]) || s.buildings[id] < 0 || s.buildings[id] > RULES.buildingLimit) throw new GameError('Invalid building data.');
   for (const id of JOB_IDS) if (!Number.isInteger(s.workers[id]) || s.workers[id] < 0) throw new GameError('Invalid worker data.');
-  if (employed(s) > Math.floor(s.population + 1e-9) || s.population > housing(s) || s.milestones.some(id => !['supplies', 'homestead', 'stone', 'learning', 'charter'].includes(id))) throw new GameError('Invalid progression data.');
+  if (employed(s) + extraEmployed(s) > Math.floor(s.population + 1e-9) || s.population > housing(s) || s.milestones.some(id => !['supplies', 'homestead', 'stone', 'learning', 'charter'].includes(id))) throw new GameError('Invalid progression data.');
   const caps = capacities(s);
   if (s.gathering !== null && (!RESOURCE_IDS.includes(s.gathering) || !resourceUnlocked(s, s.gathering))) throw new GameError('Invalid gathering task.');
   for (const id of RESOURCE_IDS) if (s.resources[id] > caps[id] + 1e-9 || s.earned[id] + 1e-9 < s.resources[id]) throw new GameError('Invalid resource bounds.');

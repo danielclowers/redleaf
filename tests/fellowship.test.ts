@@ -9,7 +9,7 @@ const ORIGIN = 'http://127.0.0.1:5173';
 let mf: Miniflare, db: D1Database;
 let tokens: string[] = [], players: string[] = [];
 async function req(path: string, body?: unknown, who = 0): Promise<Response> {
-  return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Origin: ORIGIN, ...(tokens[who] ? { Authorization: `Bearer ${tokens[who]}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
+  return mf.dispatchFetch(`http://localhost${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Redleaf-Client':'2', Origin: ORIGIN, ...(tokens[who] ? { Authorization: `Bearer ${tokens[who]}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }) as unknown as Promise<Response>;
 }
 const get = async (who = 0) => await (await req('/api/state', undefined, who)).json() as Snapshot;
 const social = async () => await (await req('/api/fellowship')).json() as Fellowship;
@@ -43,7 +43,9 @@ beforeEach(async () => {
   await db.batch([
     db.prepare('DELETE FROM contributions'), db.prepare('DELETE FROM fellowship_events'), db.prepare('DELETE FROM messages'),
     db.prepare('UPDATE members SET active = 1'), db.prepare('UPDATE players SET disabled_at = NULL, social_seen_at = 0, away = 0'),
-    db.prepare('UPDATE fellowship SET worker_bonus = 0'),
+    db.prepare('UPDATE fellowship SET worker_bonus = 0, frontier_unlocked = 0'),
+    db.prepare('UPDATE projects SET required = ?, supplied = ?, completed_at = NULL WHERE id = 4').bind('{"wood":300,"stone":120,"planks":20}', '{"wood":0,"stone":0,"planks":0}'),
+    db.prepare('UPDATE projects SET required = ?, supplied = ?, completed_at = NULL WHERE id = 5').bind('{"wood":600,"stone":400,"planks":60,"provisions":30}', '{"wood":0,"stone":0,"planks":0,"provisions":0}'),
     db.prepare('UPDATE projects SET supplied = ?, revision = revision + 1, completed_at = NULL WHERE id = 1').bind('{"food":0,"wood":0}'),
     db.prepare('UPDATE projects SET required = ? WHERE id = 1').bind('{"food":10,"wood":20}'),
     db.prepare('UPDATE projects SET required = ?, supplied = ?, completed_at = NULL, revision = revision + 1 WHERE id = 2').bind('{"food":400,"wood":300,"stone":150}', '{"food":0,"wood":0,"stone":0}'),
@@ -97,7 +99,7 @@ describe('fellowship authority, atomic contributions, and privacy', () => {
     const before = await db.prepare('SELECT * FROM saves WHERE player_id = ?').bind(players[1]).first();
     const guild = await social(); expect(guild.members).toHaveLength(2);
     const visit = await (await req(`/api/fellowship/visit/${players[1]}`)).json() as Visit;
-    expect(Object.keys(visit).sort()).toEqual(['asOf', 'buildings', 'milestones', 'name', 'population', 'production', 'task', 'workers']);
+    expect(Object.keys(visit).sort()).toEqual(['asOf', 'buildings', 'frontier', 'milestones', 'name', 'population', 'production', 'task', 'workers']);
     expect(JSON.stringify(guild)).not.toMatch(/sessionId|session_id|token_hash|receipt_digest/);
     expect(await db.prepare('SELECT * FROM saves WHERE player_id = ?').bind(players[1]).first()).toEqual(before);
     expect((await req(`/api/fellowship/visit/${players[1]}`, {})).status).toBe(404);
@@ -228,5 +230,52 @@ describe('fellowship authority, atomic contributions, and privacy', () => {
     const s = await own();
     const result = await (await req('/api/sync', { ...input(s), actions: [{ type: 'gather', resource: 'wood', count: 10 }, { type: 'work', resource: 'wood' }] })).json() as SyncResponse;
     expect(result.snapshot.state.resources.wood).toBe(100); expect(result.messages.join(' ')).toMatch(/retired/); expect(result.snapshot.state.gathering).toBe('wood');
+  });
+});
+
+
+describe('River Road persistence and shared facilities', () => {
+  async function frontierSeed(who = 0) {
+    await seed(who, s=>{
+      s.population=12;Object.assign(s.buildings,{cottage:4,farm:3,lumberyard:3,quarry:2,library:1,warehouse:1,granary:1});
+      s.milestones=['supplies','homestead','stone','learning','charter'];
+      s.chapter.research=['surveying','carpentry'];s.chapter.built=['camp','workshop','crossing'];s.chapter.surveyed=['road'];s.chapter.goods.planks=30;s.chapter.goods.provisions=10;
+    });
+  }
+  it('fences old clients explicitly while preserving the save', async()=>{
+    const before=await get();
+    const response=await mf.dispatchFetch('http://localhost/api/state',{headers:{Origin:ORIGIN,Authorization:`Bearer ${tokens[0]}`}});
+    expect(response.status).toBe(426);expect((await get()).state).toEqual(before.state);
+  });
+  it('opens both communal facilities independently of original projects and credits goods exactly once',async()=>{
+    expect((await social()).projects).toHaveLength(3);await frontierSeed();expect((await social()).projects).toHaveLength(5);
+    await db.prepare('UPDATE projects SET supplied = ? WHERE id = 4').bind('{"wood":300,"stone":120,"planks":19}').run();
+    const s=await own(),body={...donation(s,'planks',1),projectId:4};
+    const replies=await Promise.all([req('/api/fellowship/contribute',body),req('/api/fellowship/contribute',body)]);
+    expect(replies.map(r=>r.status)).toEqual([200,200]);
+    const a=await replies[0].json() as ContributionResponse,b=await replies[1].json();expect(a).toEqual(b);
+    expect(a.snapshot.state.chapter.goods.planks).toBe(29);expect(a.snapshot.workerBonus).toBe(0);expect(a.snapshot.state.chapter.bonuses.crew).toBe(.05);
+    expect((await social()).projects.find(p=>p.id===1)?.completedAt).toBeNull();
+    expect((await social()).projects.find(p=>p.id===4)?.completedAt).not.toBeNull();
+  });
+  it('finishes parallel facilities without multiplying ordinary worker rewards',async()=>{
+    await frontierSeed(0);await frontierSeed(1);
+    await db.prepare('UPDATE projects SET supplied = ? WHERE id = 4').bind('{"wood":300,"stone":120,"planks":19}').run();
+    await db.prepare('UPDATE projects SET supplied = ? WHERE id = 5').bind('{"wood":600,"stone":400,"planks":60,"provisions":29}').run();
+    const a=await own(0),b=await own(1);
+    const replies=await Promise.all([req('/api/fellowship/contribute',{...donation(a,'planks',1),projectId:4},0),req('/api/fellowship/contribute',{...donation(b,'provisions',1),projectId:5},1)]);
+    expect(replies.map(r=>r.status)).toEqual([200,200]);
+    const saved=await get(0);const next=await (await req('/api/sync',input(saved),0)).json() as SyncResponse;
+    expect(next.snapshot.workerBonus).toBe(0);expect(next.snapshot.state.chapter.bonuses).toEqual({craft:.05,crew:.05});
+  });
+  it('persists crafting actions through retries and bounds all chapter work to the old lease',async()=>{
+    await frontierSeed();let s=await own();const body={...input(s),actions:[{type:'artisans',count:1},{type:'craft',good:'provisions',mode:'count',amount:2}]};
+    const response=await req('/api/sync',body);expect(response.status).toBe(200);const first=await response.json() as SyncResponse;
+    expect(await (await req('/api/sync',body)).json()).toEqual(first);
+    await db.prepare('UPDATE saves SET last_at = ?, active_until = ? WHERE player_id = ?').bind(Date.now()-86400000,Date.now()-86400000+1000,players[0]).run();
+    s=await get();const resumed=await (await req('/api/sync',input(s))).json() as SyncResponse;
+    expect(resumed.snapshot.state.chapter.goods.provisions).toBe(10);expect(resumed.snapshot.state.chapter.partial.provisions).toBeCloseTo(1,1);
+    const visit=await (await req(`/api/fellowship/visit/${players[0]}`,undefined,1)).json()as Visit;
+    expect(visit.frontier?.artisans).toBe(1);expect(visit).not.toHaveProperty('goods');
   });
 });

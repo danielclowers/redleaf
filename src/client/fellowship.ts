@@ -1,3 +1,4 @@
+import { SUPPLIES, balance, supplyName, ROUTES, STRUCTURES, type Supply } from '../game/chapter';
 import { BUILDINGS, BUILDING_IDS, JOBS, JOB_IDS, MILESTONES, RESOURCES, RESOURCE_IDS, type Resource } from '../game/content';
 import type { Fellowship, Project, Visit } from '../game/fellowship';
 import { ApiError, type Connection } from './connection';
@@ -13,7 +14,7 @@ export class FellowshipView {
   private nextPoll = 0;
   private active = false;
   private playerId = '';
-  private selected: Resource = 'wood';
+  private selected: Supply = 'wood';
   private amount: number | 'max' = 10;
   private messageFlight: { commandId: string; text: string } | null = null;
   private sending = false;
@@ -21,6 +22,7 @@ export class FellowshipView {
   private adminLoading = false;
   private visitRequest = 0;
   private projectId = 0;
+  private chosenProject = 0;
   private lastAway: boolean | null = null;
   private lastPresence = 0;
   private presenceRunning = false;
@@ -49,7 +51,7 @@ export class FellowshipView {
     this.host = document.querySelector<HTMLElement>('#fellowship')!;
     this.nav.addEventListener('click', () => this.open(!this.active));
     this.host.addEventListener('click', event => this.click(event));
-    this.host.querySelector('#donate-resource')!.addEventListener('change', event => { this.selected = (event.target as HTMLSelectElement).value as Resource; this.preview(); });
+    this.host.querySelector('#donate-resource')!.addEventListener('change', event => { this.selected = (event.target as HTMLSelectElement).value as Supply; this.preview(); });
     this.host.querySelector('#food-reserve')!.addEventListener('change', () => this.preview());
     this.host.querySelector('#message-form')!.addEventListener('submit', event => { event.preventDefault(); void this.sendMessage(); });
     this.host.querySelector('#guild-admin')!.addEventListener('toggle', () => { if (this.host.querySelector<HTMLDetailsElement>('#guild-admin')!.open) { void this.admin(); void this.codes(); } });
@@ -60,7 +62,7 @@ export class FellowshipView {
   }
 
   private el<T = HTMLElement>(selector: string): T { return this.host.querySelector(selector) as T; }
-  private get current(): Project | undefined { return this.data?.projects.find(p => p.completedAt === null); }
+  private get current(): Project | undefined { return this.data?.projects.find(p => p.id === this.chosenProject && p.completedAt === null) ?? this.data?.projects.find(p => p.completedAt === null); }
 
   private open(active: boolean): void {
     this.active = active && Boolean(this.game.token);
@@ -128,18 +130,21 @@ export class FellowshipView {
     const data = this.data!;
     this.el('#guild-bonus').textContent = `+${Math.round(data.workerBonus * 100)}% worker production`;
     const project = this.current;
-    this.el('#project-overview').innerHTML = project ? `<p class="eyebrow">PROJECT ${project.id} OF ${data.projects.length}</p><h2 class="project-title">${esc(project.name)}</h2><p>${esc(project.description)}</p><p class="project-reward">On completion: +5% worker production for every member</p><div class="project-resources">${RESOURCE_IDS.filter(r => project.required[r]).map(r => `<div><div><strong>${RESOURCES[r].name}</strong><span class="mono">${num(project.supplied[r] ?? 0)} / ${num(project.required[r]!)}</span></div><progress max="${project.required[r]}" value="${project.supplied[r] ?? 0}" aria-label="${RESOURCES[r].name} contributed"></progress></div>`).join('')}</div>` : '<h2 class="project-title">Built by all of us.</h2><p>Every fellowship project is complete. Your shared work gives every member’s workers +15% production.</p>';
+    const reward = (id:number) => id<=3?'+5% worker production':id===4?'+5% expedition work':'+5% artisan work';
+    this.el('#project-overview').innerHTML = project ? `<p class="eyebrow">PROJECT ${project.id} OF ${data.projects.length}</p><h2 class="project-title">${esc(project.name)}</h2><p>${esc(project.description)}</p><p class="project-reward">On completion: ${reward(project.id)} for every member</p><div class="project-resources">${SUPPLIES.filter(r => project.required[r]).map(r => `<div><div><strong>${supplyName(r)}</strong><span class="mono">${num(project.supplied[r] ?? 0)} / ${num(project.required[r]!)}</span></div><progress max="${project.required[r]}" value="${project.supplied[r] ?? 0}" aria-label="${supplyName(r)} contributed"></progress></div>`).join('')}</div>` : '<h2 class="project-title">Built by all of us.</h2><p>Every fellowship project is complete. Your shared work gives every member’s workers +15% production.</p>';
+    const options = data.projects.filter(p=>p.completedAt===null && (p.id>3||p.id===data.projects.find(x=>x.id<=3&&x.completedAt===null)?.id));
+    if(options.length>1)this.el('#project-overview').insertAdjacentHTML('afterbegin',`<div class="frontier-projects">${options.map(p=>`<button data-social="project" data-id="${p.id}" aria-pressed="${p.id===project?.id}">${esc(p.name)}</button>`).join('')}</div>`);
     this.el('#contribution-form').hidden = !project;
     if (project) {
-      if (!project.required[this.selected]) this.selected = RESOURCE_IDS.find(r => project.required[r])!;
+      if (!project.required[this.selected]) this.selected = SUPPLIES.find(r => project.required[r])!;
       const select = this.el<HTMLSelectElement>('#donate-resource');
       if (project.id !== this.projectId) {
-        select.innerHTML = RESOURCE_IDS.filter(r => project.required[r]).map(r => `<option value="${r}">${RESOURCES[r].name}</option>`).join('');
+        select.innerHTML = SUPPLIES.filter(r => project.required[r]).map(r => `<option value="${r}">${supplyName(r)}</option>`).join('');
         this.projectId = project.id;
       }
       select.value = this.selected;
     }
-    this.el('#project-history').innerHTML = data.projects.filter(p => p.completedAt).map(p => `<p class="completed-project">✓ ${esc(p.name)} <span>+5% worker production</span></p>`).join('');
+    this.el('#project-history').innerHTML = data.projects.filter(p => p.completedAt).map(p => `<p class="completed-project">✓ ${esc(p.name)} <span>${reward(p.id)}</span></p>`).join('');
     this.el('#roster-count').textContent = `${data.members.length} settlement${data.members.length === 1 ? '' : 's'}`;
     const focusedVisit = (document.activeElement as HTMLElement)?.dataset.visit;
     this.el('#roster').innerHTML = data.members.map(m => `<button class="roster-member" data-social="visit" data-visit="${esc(m.id)}"><span class="settler-avatar" aria-hidden="true">${esc(m.name.slice(0, 1).toUpperCase())}</span><span><strong>${esc(m.name)}${m.id === this.playerId ? ' · You' : ''}</strong><small>${m.population} settlers · ${m.presence === 'offline' ? `Last seen ${this.ago(m.lastSeen)}` : m.task ? RESOURCES[m.task].working : 'At the settlement'}</small></span><span class="presence" data-presence="${m.presence}">${m.presence}</span></button>`).join('');
@@ -161,11 +166,11 @@ export class FellowshipView {
     const project = this.current, state = this.game.state;
     if (!project || !state) return;
     const resource = this.selected;
-    const balance = Math.floor(state.resources[resource]);
+    const owned = Math.floor(balance(state,resource));
     const reserve = resource === 'food' && this.el<HTMLInputElement>('#food-reserve').checked ? 10 : 0;
     const remaining = Math.max(0, (project.required[resource] ?? 0) - (project.supplied[resource] ?? 0));
-    const amount = Math.max(0, Math.min(this.amount === 'max' ? 1000000 : this.amount, balance - reserve, remaining));
-    this.el('#donation-preview').textContent = `Contribute up to ${num(amount)} ${resource} · Keep at least ${num(balance - amount)} · Project needs ${num(remaining)} more. Final amount is confirmed by the server.`;
+    const amount = Math.max(0, Math.min(this.amount === 'max' ? 1000000 : this.amount, owned - reserve, remaining));
+    this.el('#donation-preview').textContent = `Contribute up to ${num(amount)} ${resource} · Keep at least ${num(owned - amount)} · Project needs ${num(remaining)} more. Final amount is confirmed by the server.`;
     const button = this.el<HTMLButtonElement>('[data-social="contribute"]');
     button.disabled = !this.game.canPlay || !amount || performance.now() - this.fetchedAt > 35000;
     button.textContent = !this.game.ownsSession ? 'Play in this tab to contribute' : !this.game.canPlay ? 'Waiting for your save…' : `Contribute ${num(amount)} ${resource}`;
@@ -175,6 +180,7 @@ export class FellowshipView {
     const b = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-social]');
     if (!b || b.disabled) return;
     switch (b.dataset.social) {
+      case 'project': this.chosenProject=Number(b.dataset.id);this.render();break;
       case 'back': this.open(false); break;
       case 'amount': this.amount = b.dataset.amount === 'max' ? 'max' : Number(b.dataset.amount); for (const el of this.host.querySelectorAll('[data-social="amount"]')) el.setAttribute('aria-pressed', String(el === b)); this.preview(); break;
       case 'contribute': if (this.current) this.game.contribute({ projectId: this.current.id, resource: this.selected, upTo: this.amount === 'max' ? 1000000 : this.amount, keepFood: this.el<HTMLInputElement>('#food-reserve').checked }); break;
@@ -197,7 +203,7 @@ export class FellowshipView {
     try {
       const v = await this.game.socialRequest<Visit>(`/visit/${encodeURIComponent(id)}`);
       if (serial !== this.visitRequest || !dialog.open || !this.game.token) return;
-      this.el('#visit-content').innerHTML = `<p class="eyebrow">SETTLEMENT VISIT · READ ONLY</p><h2 class="project-title">${esc(v.name)}</h2><p>${v.population} settlers · ${v.task ? RESOURCES[v.task].working : 'No personal task'}</p><h3>Buildings</h3><div class="visit-stats">${BUILDING_IDS.filter(b => v.buildings[b]).map(b => `<span>${BUILDINGS[b].name}<strong>${v.buildings[b]}</strong></span>`).join('') || '<p class="muted">A new clearing. The first foundations are still ahead.</p>'}</div><h3>People & production</h3><div class="visit-stats">${JOB_IDS.filter(j => v.workers[j]).map(j => `<span>${JOBS[j].name}<strong>${v.workers[j]}</strong></span>`).join('')}${RESOURCE_IDS.map(r => `<span>${RESOURCES[r].name}<strong>+${num(v.production[r])}/s</strong></span>`).join('')}</div><p class="small muted">Discoveries: ${v.milestones.map(m => MILESTONES.find(x => x.id === m)?.name ?? m).map(esc).join(' · ') || 'A beginning'}.</p><p class="small muted">Last confirmed ${new Date(v.asOf).toLocaleString()}. Visiting does not advance or change this settlement.</p>`;
+      this.el('#visit-content').innerHTML = `<p class="eyebrow">SETTLEMENT VISIT · READ ONLY</p><h2 class="project-title">${esc(v.name)}</h2><p>${v.population} settlers · ${v.task ? RESOURCES[v.task].working : 'No personal task'}</p><h3>Buildings</h3><div class="visit-stats">${BUILDING_IDS.filter(b => v.buildings[b]).map(b => `<span>${BUILDINGS[b].name}<strong>${v.buildings[b]}</strong></span>`).join('') || '<p class="muted">A new clearing. The first foundations are still ahead.</p>'}</div><h3>People & production</h3><div class="visit-stats">${JOB_IDS.filter(j => v.workers[j]).map(j => `<span>${JOBS[j].name}<strong>${v.workers[j]}</strong></span>`).join('')}${RESOURCE_IDS.map(r => `<span>${supplyName(r)}<strong>+${num(v.production[r])}/s</strong></span>`).join('')}</div><p class="small muted">Discoveries: ${v.milestones.map(m => MILESTONES.find(x => x.id === m)?.name ?? m).map(esc).join(' · ') || 'A beginning'}.</p><p class="small muted">Last confirmed ${new Date(v.asOf).toLocaleString()}. Visiting does not advance or change this settlement.</p>${v.frontier?`<h3>The River Road · saved progress</h3><p>${v.frontier.artisans} artisans · ${v.frontier.surveyed.length} surveys complete</p><p>${v.frontier.built.map(id=>STRUCTURES[id].name).map(esc).join(' · ')||'The frontier awaits.'}</p><p>${v.frontier.journey?`${esc(ROUTES[v.frontier.journey.route].name)} · ${Math.floor(v.frontier.journey.work/ROUTES[v.frontier.journey.route].work*100)}% recorded · ${v.frontier.journey.crew} reserved crew`:'Crew at home'}. This is a saved snapshot; offline settlements do not advance.</p>`:''}`;
     } catch (error) { if (serial === this.visitRequest) this.el('#visit-content').textContent = error instanceof Error ? error.message : 'This settlement is unavailable.'; }
   }
 
